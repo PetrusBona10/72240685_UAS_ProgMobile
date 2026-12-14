@@ -1,0 +1,14 @@
+<span class="schedule-status-badge schedule-status-badge--@StatusClass">@Status</span>
+
+@code {
+    [Parameter]
+    public string Status { get; set; } = string.Empty;
+
+    private string StatusClass => Status switch
+    {
+        "Tersedia" => "tersedia",
+        "Dipesan" => "dipesan",
+        "Dibatalkan" => "dibatalkan",
+        _ => "lainnya",
+    };
+}

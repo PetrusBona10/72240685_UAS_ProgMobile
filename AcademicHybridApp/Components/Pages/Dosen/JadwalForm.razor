@@ -1,0 +1,211 @@
+@page "/dsn/jadwal/tambah"
+@page "/dsn/jadwal/edit/{Id:int}"
+@inject IUserContext UserContext
+@inject IJadwalKonsultasiService JadwalService
+@inject ToastService ToastService
+@inject NavigationManager Navigation
+
+<div class="page-head">
+    <a class="text-link" href="/dsn/jadwal">← Kembali ke jadwal</a>
+    <p class="eyebrow">Kampus Senja · Ruang dosen</p>
+    <h1 class="page-title">@(IsEditMode ? "Edit jadwal" : "Tambah jadwal")</h1>
+    <p class="page-subtitle">Atur waktu konsultasi yang tersedia untuk mahasiswa bimbingan.</p>
+</div>
+
+@if (_isLoading)
+{
+    <section class="preview-section" aria-label="Memuat form jadwal"><LoadingState Count="2" /></section>
+}
+else if (_loadError is not null)
+{
+    <section class="preview-section">
+        <ErrorState Title="Jadwal tidak dapat dimuat" Message="@_loadError" OnRetry="LoadAsync" />
+    </section>
+}
+else
+{
+    @if (_isLocked)
+    {
+        <div class="schedule-locked-banner" role="status">
+            Jadwal ini sudah Dipesan dan tidak dapat diubah. Status maupun rincian jadwal terkunci.
+        </div>
+    }
+
+    <EditForm Model="_form" OnValidSubmit="SaveAsync" class="card schedule-form">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="validation-summary" />
+
+        <div class="form-group">
+            <label class="form-label" for="schedule-date">Tanggal</label>
+            <InputDate TValue="DateOnly" Type="InputDateType.Date" id="schedule-date" class="form-control" @bind-Value="_form.Tanggal" disabled="@_isLocked" />
+            <ValidationMessage For="@(() => _form.Tanggal)" />
+        </div>
+
+        <div class="schedule-form__time-row">
+            <div class="form-group">
+                <label class="form-label" for="schedule-start">Jam mulai</label>
+                <InputDate TValue="TimeOnly" Type="InputDateType.Time" id="schedule-start" class="form-control" @bind-Value="_form.JamMulai" disabled="@_isLocked" />
+                <ValidationMessage For="@(() => _form.JamMulai)" />
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="schedule-end">Jam selesai</label>
+                <InputDate TValue="TimeOnly" Type="InputDateType.Time" id="schedule-end" class="form-control" @bind-Value="_form.JamSelesai" disabled="@_isLocked" />
+                <ValidationMessage For="@(() => _form.JamSelesai)" />
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="schedule-method">Metode</label>
+            <InputSelect id="schedule-method" class="form-control" @bind-Value="_form.Metode" disabled="@_isLocked">
+                <option value="">Pilih metode</option>
+                <option value="TatapMuka">TatapMuka</option>
+                <option value="Online">Online</option>
+            </InputSelect>
+            <ValidationMessage For="@(() => _form.Metode)" />
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="schedule-location">Lokasi</label>
+            <InputText id="schedule-location" class="form-control" maxlength="200" @bind-Value="_form.Lokasi" disabled="@_isLocked" placeholder="Ruang dosen atau tautan pertemuan" />
+            <div class="schedule-form__counter">
+                <ValidationMessage For="@(() => _form.Lokasi)" />
+                <span>@_form.Lokasi.Length/200</span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="schedule-note">Keterangan <span class="form-label__optional">opsional</span></label>
+            <InputTextArea id="schedule-note" class="form-control schedule-form__textarea" maxlength="300" @bind-Value="_form.Keterangan" disabled="@_isLocked" placeholder="Informasi tambahan untuk mahasiswa" />
+            <div class="schedule-form__counter">
+                <ValidationMessage For="@(() => _form.Keterangan)" />
+                <span>@(_form.Keterangan?.Length ?? 0)/300</span>
+            </div>
+        </div>
+
+        @if (IsEditMode)
+        {
+            <div class="form-group">
+                <label class="form-label" for="schedule-status">Status jadwal</label>
+                <InputSelect id="schedule-status" class="form-control" @bind-Value="_statusJadwal" disabled="@_isLocked">
+                    <option value="Tersedia">Tersedia</option>
+                    <option value="Dibatalkan">Dibatalkan</option>
+                </InputSelect>
+                <p class="form-help">Jadwal yang sudah Dipesan tidak dapat diubah statusnya.</p>
+            </div>
+        }
+
+        <div class="form-actions">
+            <a class="btn btn-ghost" href="/dsn/jadwal">Kembali</a>
+            <button class="btn btn-primary" type="submit" disabled="@(_isBusy || _isLocked)">
+                @if (_isBusy) { <span class="btn__spinner" aria-hidden="true"></span> }
+                @(_isBusy ? "Menyimpan..." : "Simpan jadwal")
+            </button>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public int? Id { get; set; }
+
+    private bool IsEditMode => Id.HasValue;
+    private JadwalFormModel _form = new();
+    private bool _isLoading = true;
+    private bool _isBusy;
+    private bool _isLocked;
+    private string _statusJadwal = "Tersedia";
+    private string? _loadError;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _loadError = null;
+        _isLocked = false;
+        if (UserContext.ActiveUserType != "Dosen" || UserContext.ActiveDosenId is null)
+        {
+            Navigation.NavigateTo("/pilih-pengguna", replace: true);
+            _isLoading = false;
+            return;
+        }
+
+        if (!IsEditMode)
+        {
+            var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(1);
+            _form = new JadwalFormModel
+            {
+                DosenId = UserContext.ActiveDosenId.Value,
+                Tanggal = tomorrow,
+                JamMulai = new TimeOnly(9, 0),
+                JamSelesai = new TimeOnly(10, 0),
+                Metode = "TatapMuka",
+            };
+            _statusJadwal = "Tersedia";
+            _isLoading = false;
+            return;
+        }
+
+        var result = await JadwalService.GetByIdAsync(Id!.Value);
+        if (!result.Success || result.Data is null)
+        {
+            _loadError = result.Message;
+        }
+        else if (result.Data.DosenId != UserContext.ActiveDosenId.Value)
+        {
+            _loadError = "Jadwal konsultasi tidak ditemukan.";
+        }
+        else
+        {
+            var jadwal = result.Data;
+            _isLocked = jadwal.StatusJadwal == "Dipesan" || jadwal.SudahDipilih;
+            _form = new JadwalFormModel
+            {
+                DosenId = jadwal.DosenId,
+                Tanggal = jadwal.Tanggal,
+                JamMulai = jadwal.JamMulai,
+                JamSelesai = jadwal.JamSelesai,
+                Metode = jadwal.Metode,
+                Lokasi = jadwal.Lokasi,
+                Keterangan = jadwal.Keterangan,
+            };
+            _statusJadwal = jadwal.StatusJadwal == "Dibatalkan" ? "Dibatalkan" : "Tersedia";
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_isBusy || _isLocked)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        bool success;
+        string message;
+        if (IsEditMode)
+        {
+            var result = await JadwalService.UpdateAsync(Id!.Value, _form, _statusJadwal);
+            success = result.Success;
+            message = result.Message;
+        }
+        else
+        {
+            var result = await JadwalService.CreateAsync(_form);
+            success = result.Success;
+            message = result.Message;
+        }
+        _isBusy = false;
+
+        if (!success)
+        {
+            ToastService.ShowError("Jadwal tidak dapat disimpan", message);
+            return;
+        }
+
+        ToastService.ShowSuccess(IsEditMode ? "Jadwal diperbarui" : "Jadwal ditambahkan", message);
+        Navigation.NavigateTo("/dsn/jadwal");
+    }
+}

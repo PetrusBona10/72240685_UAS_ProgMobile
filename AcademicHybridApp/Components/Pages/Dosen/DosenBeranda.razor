@@ -1,0 +1,132 @@
+@page "/dsn/beranda"
+@inject IUserContext UserContext
+@inject IJadwalKonsultasiService JadwalService
+@inject IKonsultasiService KonsultasiService
+@inject IMahasiswaService MahasiswaService
+@inject NavigationManager Navigation
+
+<div class="page-head">
+    <p class="eyebrow">Kampus Senja · Ruang dosen</p>
+    <h1 class="page-title">Beranda</h1>
+    <p class="page-subtitle">Ringkasan permohonan dan agenda konsultasi Anda.</p>
+</div>
+
+@if (_isLoading)
+{
+    <section class="preview-section" aria-label="Memuat dashboard dosen"><LoadingState Count="3" /></section>
+}
+else if (_errorMessage is not null)
+{
+    <section class="preview-section">
+        <ErrorState Title="Dashboard belum tersedia" Message="@_errorMessage" OnRetry="LoadAsync" />
+    </section>
+}
+else
+{
+    <section class="dashboard-stats" aria-label="Ringkasan dosen">
+        <article class="stat-card stat-card--mahasiswa">
+            <span class="stat-card__icon" aria-hidden="true">!</span>
+            <p class="stat-card__label">Permohonan menunggu</p>
+            <p class="stat-card__value">@_permohonanDiajukan</p>
+            <p class="stat-card__hint">Berstatus Diajukan</p>
+        </article>
+        <article class="stat-card stat-card--dosen">
+            <span class="stat-card__icon" aria-hidden="true">M</span>
+            <p class="stat-card__label">Mahasiswa bimbingan</p>
+            <p class="stat-card__value">@_jumlahMahasiswa</p>
+            <p class="stat-card__hint">Mahasiswa aktif terdaftar</p>
+        </article>
+    </section>
+
+    <section class="preview-section">
+        <div class="section-heading">
+            <h2 class="section-title">Jadwal mendatang</h2>
+            <a class="text-link" href="/dsn/jadwal">Kelola jadwal</a>
+        </div>
+        @if (_jadwalMendatang.Count == 0)
+        {
+            <EmptyState Title="Belum ada jadwal mendatang" Message="Tambahkan jadwal konsultasi agar mahasiswa dapat mengajukan permohonan.">
+                <a class="btn btn-primary btn--sm" href="/dsn/jadwal/tambah">Tambah jadwal</a>
+            </EmptyState>
+        }
+        else
+        {
+            <div class="schedule-list">
+                @foreach (var jadwal in _jadwalMendatang)
+                {
+                    <article class="card schedule-card">
+                        <div class="schedule-card__top">
+                            <div>
+                                <p class="eyebrow">@FormatDate(jadwal.Tanggal)</p>
+                                <p class="schedule-card__time">@jadwal.JamMulai.ToString("HH:mm")–@jadwal.JamSelesai.ToString("HH:mm") WIB</p>
+                            </div>
+                            <JadwalStatusBadge Status="@jadwal.StatusJadwal" />
+                        </div>
+                        <p class="schedule-card__location">@jadwal.Metode · @jadwal.Lokasi</p>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private bool _isLoading = true;
+    private string? _errorMessage;
+    private int _permohonanDiajukan;
+    private int _jumlahMahasiswa;
+    private List<JadwalModel> _jadwalMendatang = [];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+        if (UserContext.ActiveUserType != "Dosen" || UserContext.ActiveDosenId is null)
+        {
+            Navigation.NavigateTo("/pilih-pengguna", replace: true);
+            _isLoading = false;
+            return;
+        }
+
+        var dosenId = UserContext.ActiveDosenId.Value;
+        var jadwalTask = JadwalService.GetByDosenAsync(dosenId);
+        var konsultasiTask = KonsultasiService.GetByDosenAsync(dosenId);
+        var mahasiswaTask = MahasiswaService.GetAllAsync();
+        await Task.WhenAll(jadwalTask, konsultasiTask, mahasiswaTask);
+
+        var jadwalResult = await jadwalTask;
+        var konsultasiResult = await konsultasiTask;
+        var mahasiswaResult = await mahasiswaTask;
+        if (!jadwalResult.Success)
+        {
+            _errorMessage = jadwalResult.Message;
+        }
+        else if (!konsultasiResult.Success)
+        {
+            _errorMessage = konsultasiResult.Message;
+        }
+        else if (!mahasiswaResult.Success)
+        {
+            _errorMessage = mahasiswaResult.Message;
+        }
+        else
+        {
+            _permohonanDiajukan = (konsultasiResult.Data ?? []).Count(item => item.StatusKonsultasi == "Diajukan");
+            _jumlahMahasiswa = (mahasiswaResult.Data ?? []).Count(item => item.DosenId == dosenId);
+            var nowWib = DateTime.UtcNow.AddHours(7);
+            _jadwalMendatang = (jadwalResult.Data ?? [])
+                .Where(item => item.StatusJadwal != "Dibatalkan")
+                .Where(item => item.Tanggal.ToDateTime(item.JamMulai, DateTimeKind.Unspecified) >= nowWib)
+                .OrderBy(item => item.Tanggal)
+                .ThenBy(item => item.JamMulai)
+                .Take(5)
+                .ToList();
+        }
+
+        _isLoading = false;
+    }
+
+    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
+}

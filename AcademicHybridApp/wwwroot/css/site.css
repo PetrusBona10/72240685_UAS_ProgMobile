@@ -1843,6 +1843,116 @@ textarea.form-control {
     padding-top: 4px;
 }
 
+.schedule-status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: var(--radius-pill);
+    font-size: 0.6875rem;
+    font-weight: 850;
+    white-space: nowrap;
+}
+
+.schedule-status-badge--tersedia {
+    background: var(--success-soft);
+    color: #4D6B16;
+}
+
+.schedule-status-badge--dipesan {
+    background: var(--teal-soft);
+    color: var(--teal-deep);
+}
+
+.schedule-status-badge--dibatalkan,
+.schedule-status-badge--lainnya {
+    background: #ECEFF3;
+    color: #5B6478;
+}
+
+.schedule-card__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.schedule-card__actions .btn:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+}
+
+.schedule-locked-note {
+    padding: 9px 11px;
+    border-radius: 11px;
+    background: var(--amber-soft);
+    color: #805315;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.45;
+}
+
+.schedule-locked-banner {
+    margin-bottom: 14px;
+    padding: 12px 14px;
+    border: 1px solid rgba(232, 163, 61, 0.35);
+    border-radius: 14px;
+    background: var(--amber-soft);
+    color: #805315;
+    font-size: 0.8125rem;
+    font-weight: 700;
+}
+
+.schedule-form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    padding: 18px;
+}
+
+.schedule-form .form-group {
+    margin-bottom: 0;
+}
+
+.schedule-form__time-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.schedule-form__textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+
+.schedule-form__counter {
+    display: flex;
+    min-height: 18px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 0.6875rem;
+}
+
+.schedule-form__counter .validation-message {
+    margin-top: 0;
+}
+
+.form-label__optional,
+.form-help {
+    color: var(--muted);
+    font-size: 0.6875rem;
+    font-weight: 500;
+}
+
+.form-help {
+    margin-top: 5px;
+}
+
+.schedule-form .form-control:disabled {
+    background: var(--surface-muted);
+    color: var(--muted);
+}
+
 @media (max-width: 480px) {
     .consultation-detail-grid {
         grid-template-columns: 1fr;
@@ -1855,6 +1965,14 @@ textarea.form-control {
     .consultation-detail-card__statusline,
     .consultation-history-card__top {
         align-items: flex-start;
+    }
+
+    .schedule-form__time-row {
+        grid-template-columns: 1fr;
+    }
+
+    .schedule-card__footer {
+        align-items: center;
     }
 }
 

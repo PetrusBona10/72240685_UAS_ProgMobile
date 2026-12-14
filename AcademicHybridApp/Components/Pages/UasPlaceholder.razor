@@ -1,7 +1,6 @@
 @page "/mhs"
 @page "/mhs/sinkron"
 @page "/dsn"
-@page "/dsn/jadwal"
 @page "/dsn/permohonan"
 @inject NavigationManager Navigation
 
@@ -27,7 +26,6 @@
 
     private string Title => Path switch
     {
-        "/dsn/jadwal" => "Jadwal Saya",
         "/dsn/permohonan" => "Permohonan Konsultasi",
         "/mhs/sinkron" => "Sinkronisasi",
         _ => "Beranda",
@@ -38,6 +36,10 @@
         if (Path.Equals("/mhs", StringComparison.OrdinalIgnoreCase))
         {
             Navigation.NavigateTo("/mhs/beranda", replace: true);
+        }
+        else if (Path.Equals("/dsn", StringComparison.OrdinalIgnoreCase))
+        {
+            Navigation.NavigateTo("/dsn/beranda", replace: true);
         }
     }
 }

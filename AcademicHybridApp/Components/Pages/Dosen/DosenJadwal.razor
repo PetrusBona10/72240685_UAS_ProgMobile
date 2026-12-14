@@ -1,0 +1,185 @@
+@page "/dsn/jadwal"
+@inject IUserContext UserContext
+@inject IJadwalKonsultasiService JadwalService
+@inject ToastService ToastService
+@inject NavigationManager Navigation
+
+<div class="page-head">
+    <p class="eyebrow">Kampus Senja · Ruang dosen</p>
+    <h1 class="page-title">Jadwal saya</h1>
+    <p class="page-subtitle">Kelola waktu konsultasi yang dapat dipilih mahasiswa bimbingan.</p>
+</div>
+
+@if (_isLoading)
+{
+    <section class="preview-section" aria-label="Memuat jadwal dosen"><LoadingState Count="3" /></section>
+}
+else if (_errorMessage is not null)
+{
+    <section class="preview-section">
+        <ErrorState Title="Jadwal tidak dapat dimuat" Message="@_errorMessage" OnRetry="LoadAsync" />
+    </section>
+}
+else if (_jadwal.Count == 0)
+{
+    <section class="preview-section">
+        <EmptyState Title="Belum ada jadwal konsultasi" Message="Buat jadwal agar mahasiswa dapat memilih waktu konsultasi.">
+            <button class="btn btn-primary btn--sm" type="button" @onclick="GoToAdd">Tambah jadwal</button>
+        </EmptyState>
+    </section>
+}
+else
+{
+    <div class="schedule-groups">
+        @foreach (var group in _jadwal.GroupBy(item => item.Tanggal).OrderBy(group => group.Key))
+        {
+            <section class="schedule-group" aria-label="Jadwal tanggal @group.Key">
+                <div class="schedule-group__heading">
+                    <p class="eyebrow">@FormatDate(group.Key)</p>
+                    <span class="badge badge--neutral">@group.Count() jadwal</span>
+                </div>
+                <div class="schedule-list">
+                    @foreach (var jadwal in group.OrderBy(item => item.JamMulai))
+                    {
+                        var terkunci = IsLocked(jadwal);
+                        <article class="card schedule-card">
+                            <div class="schedule-card__top">
+                                <p class="schedule-card__time">@jadwal.JamMulai.ToString("HH:mm")–@jadwal.JamSelesai.ToString("HH:mm") <span>WIB</span></p>
+                                <JadwalStatusBadge Status="@jadwal.StatusJadwal" />
+                            </div>
+                            <span class="method-badge @(jadwal.Metode == "Online" ? "method-badge--online" : "method-badge--onsite")">@jadwal.Metode</span>
+                            <p class="schedule-card__location">@jadwal.Lokasi</p>
+                            @if (!string.IsNullOrWhiteSpace(jadwal.Keterangan))
+                            {
+                                <p class="schedule-card__note">@jadwal.Keterangan</p>
+                            }
+                            @if (terkunci)
+                            {
+                                <p class="schedule-locked-note">Jadwal tidak dapat diubah atau dihapus karena sudah dipesan mahasiswa.</p>
+                            }
+                            <div class="schedule-card__footer">
+                                <span class="schedule-card__status schedule-card__status--@jadwal.StatusJadwal.ToLowerInvariant()">
+                                    @jadwal.StatusJadwal
+                                </span>
+                                <div class="schedule-card__actions">
+                                    <button class="btn btn-ghost btn--sm" type="button" disabled="@(terkunci || _isBusy)" title="@(terkunci ? "Jadwal sudah dipesan mahasiswa." : "Edit jadwal")" @onclick="() => GoToEdit(jadwal.JadwalKonsultasiId)">Edit</button>
+                                    <button class="btn btn-danger btn--sm" type="button" disabled="@(terkunci || _isBusy)" title="@(terkunci ? "Jadwal sudah dipesan mahasiswa." : "Hapus jadwal")" @onclick="() => OpenDeleteDialog(jadwal)">Hapus</button>
+                                </div>
+                            </div>
+                        </article>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+}
+
+@if (!_isLoading && _errorMessage is null)
+{
+    <button class="fab" type="button" aria-label="Tambah jadwal konsultasi" @onclick="GoToAdd">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+        </svg>
+    </button>
+}
+
+<ConfirmDialog Visible="_confirmDeleteVisible"
+               Title="Hapus jadwal?"
+               Message="@DeleteMessage"
+               ConfirmText="Hapus"
+               ProcessingText="Menghapus..."
+               IsProcessing="_isBusy"
+               OnConfirm="DeleteAsync"
+               OnCancel="CloseDeleteDialog" />
+
+@code {
+    private List<JadwalModel> _jadwal = [];
+    private JadwalModel? _jadwalToDelete;
+    private bool _isLoading = true;
+    private bool _isBusy;
+    private bool _confirmDeleteVisible;
+    private string? _errorMessage;
+
+    private string DeleteMessage => _jadwalToDelete is null
+        ? "Jadwal konsultasi ini akan dihapus."
+        : $"Jadwal {_jadwalToDelete.Tanggal:dd MMM yyyy} pukul {_jadwalToDelete.JamMulai:HH\\:mm} akan dihapus.";
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+        if (UserContext.ActiveUserType != "Dosen" || UserContext.ActiveDosenId is null)
+        {
+            Navigation.NavigateTo("/pilih-pengguna", replace: true);
+            _isLoading = false;
+            return;
+        }
+
+        var result = await JadwalService.GetByDosenAsync(UserContext.ActiveDosenId.Value);
+        if (result.Success)
+        {
+            _jadwal = (result.Data ?? [])
+                .OrderBy(item => item.Tanggal)
+                .ThenBy(item => item.JamMulai)
+                .ToList();
+        }
+        else
+        {
+            _errorMessage = result.Message;
+        }
+
+        _isLoading = false;
+    }
+
+    private static bool IsLocked(JadwalModel jadwal) => jadwal.StatusJadwal == "Dipesan" || jadwal.SudahDipilih;
+
+    private void GoToAdd() => Navigation.NavigateTo("/dsn/jadwal/tambah");
+
+    private void GoToEdit(int id) => Navigation.NavigateTo($"/dsn/jadwal/edit/{id}");
+
+    private void OpenDeleteDialog(JadwalModel jadwal)
+    {
+        if (!_isBusy && !IsLocked(jadwal))
+        {
+            _jadwalToDelete = jadwal;
+            _confirmDeleteVisible = true;
+        }
+    }
+
+    private Task CloseDeleteDialog()
+    {
+        if (!_isBusy)
+        {
+            _confirmDeleteVisible = false;
+            _jadwalToDelete = null;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_jadwalToDelete is null || _isBusy)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        var result = await JadwalService.DeleteAsync(_jadwalToDelete.JadwalKonsultasiId);
+        _isBusy = false;
+        _confirmDeleteVisible = false;
+        if (!result.Success)
+        {
+            ToastService.ShowError("Jadwal tidak dapat dihapus", result.Message);
+            return;
+        }
+
+        ToastService.ShowSuccess("Jadwal dihapus", result.Message);
+        _jadwalToDelete = null;
+        await LoadAsync();
+    }
+
+    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
+}
