@@ -70,6 +70,52 @@ public class KonsultasiController : ControllerBase
         return result.Success ? NoContent() : Error(result.StatusCode, result.Message!);
     }
 
+    [HttpPut("{id:int}/setujui")]
+    [ProducesResponseType(typeof(KonsultasiDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SetujuiAsync(int id, KonsultasiSetujuiDto dto)
+    {
+        var result = await _konsultasiService.SetujuiAsync(id, dto);
+        return result.Success ? Ok(result.Data) : Error(result.StatusCode, result.Message!);
+    }
+
+    [HttpPut("{id:int}/tolak")]
+    [ProducesResponseType(typeof(KonsultasiDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> TolakAsync(int id, KonsultasiTolakDto dto)
+    {
+        var result = await _konsultasiService.TolakAsync(id, dto);
+        return result.Success ? Ok(result.Data) : Error(result.StatusCode, result.Message!);
+    }
+
+    [HttpPut("{id:int}/selesaikan")]
+    [ProducesResponseType(typeof(KonsultasiDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SelesaikanAsync(int id, KonsultasiSelesaikanDto dto)
+    {
+        var result = await _konsultasiService.SelesaikanAsync(id, dto);
+        return result.Success ? Ok(result.Data) : Error(result.StatusCode, result.Message!);
+    }
+
+    [HttpPut("{id:int}/batalkan")]
+    [ProducesResponseType(typeof(KonsultasiDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> BatalkanAsync(int id, KonsultasiBatalkanDto dto)
+    {
+        var result = await _konsultasiService.BatalkanAsync(id, dto);
+        return result.Success ? Ok(result.Data) : Error(result.StatusCode, result.Message!);
+    }
+
     private IActionResult Error(int statusCode, string message)
     {
         return StatusCode(statusCode, new { message });

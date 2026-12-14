@@ -17,4 +17,6 @@ public interface IKonsultasiDAL
     Task<Konsultasi> AddWithScheduleReservationAsync(Konsultasi konsultasi, JadwalKonsultasi jadwal);
     Task UpdateAsync(Konsultasi konsultasi);
     Task<Konsultasi?> GetEntityByIdAsync(int id);
+    Task<Konsultasi?> GetEntityWithJadwalByIdAsync(int id);
+    Task UpdateStatusWithJadwalAsync(Konsultasi konsultasi, JadwalKonsultasi jadwal);
 }

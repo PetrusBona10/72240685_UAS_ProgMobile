@@ -12,6 +12,22 @@ public class KonsultasiService : IKonsultasiService
     private const string DuplicateStudentMessage = "Mahasiswa sudah pernah mengajukan konsultasi pada jadwal ini.";
     private const string ScheduleTakenMessage = "Jadwal sudah dipilih mahasiswa lain.";
 
+    private static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> AllowedTransitions =
+        new Dictionary<string, IReadOnlySet<string>>
+        {
+            [StatusKonsultasi.Diajukan] = new HashSet<string>
+            {
+                StatusKonsultasi.Disetujui,
+                StatusKonsultasi.Ditolak,
+                StatusKonsultasi.Dibatalkan,
+            },
+            [StatusKonsultasi.Disetujui] = new HashSet<string>
+            {
+                StatusKonsultasi.Selesai,
+                StatusKonsultasi.Dibatalkan,
+            },
+        };
+
     private readonly IKonsultasiDAL _konsultasiDal;
 
     public KonsultasiService(IKonsultasiDAL konsultasiDal)
@@ -143,5 +159,106 @@ public class KonsultasiService : IKonsultasiService
         konsultasi.Deskripsi = dto.Deskripsi.Trim();
         await _konsultasiDal.UpdateAsync(konsultasi);
         return KonsultasiServiceResult<bool>.Ok(true, StatusCodes.Status204NoContent);
+    }
+
+    public Task<KonsultasiServiceResult<KonsultasiDto>> SetujuiAsync(int id, KonsultasiSetujuiDto dto)
+    {
+        return TransitionAsync(id, StatusKonsultasi.Disetujui, ActorType.Dosen, dto.DosenId);
+    }
+
+    public Task<KonsultasiServiceResult<KonsultasiDto>> TolakAsync(int id, KonsultasiTolakDto dto)
+    {
+        return TransitionAsync(
+            id,
+            StatusKonsultasi.Ditolak,
+            ActorType.Dosen,
+            dto.DosenId,
+            alasanPenolakan: dto.AlasanPenolakan);
+    }
+
+    public Task<KonsultasiServiceResult<KonsultasiDto>> SelesaikanAsync(int id, KonsultasiSelesaikanDto dto)
+    {
+        return TransitionAsync(
+            id,
+            StatusKonsultasi.Selesai,
+            ActorType.Dosen,
+            dto.DosenId,
+            catatanDosen: dto.CatatanDosen);
+    }
+
+    public Task<KonsultasiServiceResult<KonsultasiDto>> BatalkanAsync(int id, KonsultasiBatalkanDto dto)
+    {
+        return TransitionAsync(id, StatusKonsultasi.Dibatalkan, ActorType.Mahasiswa, dto.MahasiswaId);
+    }
+
+    private async Task<KonsultasiServiceResult<KonsultasiDto>> TransitionAsync(
+        int id,
+        string targetStatus,
+        ActorType actorType,
+        int actorId,
+        string? alasanPenolakan = null,
+        string? catatanDosen = null)
+    {
+        var konsultasi = await _konsultasiDal.GetEntityWithJadwalByIdAsync(id);
+        if (konsultasi is null)
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status404NotFound, "Konsultasi tidak ditemukan.");
+        }
+
+        if (actorType == ActorType.Dosen
+            && (konsultasi.JadwalKonsultasi.DosenId != actorId || konsultasi.Mahasiswa.DosenId != actorId))
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status403Forbidden, "Dosen tidak memiliki jadwal konsultasi ini atau bukan dosen wali mahasiswa.");
+        }
+
+        if (actorType == ActorType.Mahasiswa && konsultasi.MahasiswaId != actorId)
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status403Forbidden, "Mahasiswa bukan pemilik konsultasi ini.");
+        }
+
+        if (!AllowedTransitions.TryGetValue(konsultasi.StatusKonsultasi, out var allowed)
+            || !allowed.Contains(targetStatus))
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(
+                StatusCodes.Status409Conflict,
+                $"Transisi ke {targetStatus} tidak diizinkan karena status saat ini {konsultasi.StatusKonsultasi}.");
+        }
+
+        if (targetStatus == StatusKonsultasi.Ditolak && string.IsNullOrWhiteSpace(alasanPenolakan))
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status400BadRequest, "Alasan penolakan wajib diisi.");
+        }
+
+        if (targetStatus == StatusKonsultasi.Selesai && string.IsNullOrWhiteSpace(catatanDosen))
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status400BadRequest, "Catatan dosen wajib diisi.");
+        }
+
+        konsultasi.StatusKonsultasi = targetStatus;
+        if (targetStatus == StatusKonsultasi.Ditolak)
+        {
+            konsultasi.AlasanPenolakan = alasanPenolakan!.Trim();
+            konsultasi.JadwalKonsultasi.StatusJadwal = StatusJadwal.Tersedia;
+        }
+        else if (targetStatus == StatusKonsultasi.Selesai)
+        {
+            konsultasi.CatatanDosen = catatanDosen!.Trim();
+        }
+        else if (targetStatus == StatusKonsultasi.Dibatalkan)
+        {
+            konsultasi.JadwalKonsultasi.StatusJadwal = StatusJadwal.Tersedia;
+        }
+
+        await _konsultasiDal.UpdateStatusWithJadwalAsync(konsultasi, konsultasi.JadwalKonsultasi);
+        var updated = await _konsultasiDal.GetByIdAsync(id);
+        return updated is null
+            ? KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status404NotFound, "Konsultasi tidak ditemukan.")
+            : KonsultasiServiceResult<KonsultasiDto>.Ok(updated);
+    }
+
+    private enum ActorType
+    {
+        Dosen,
+        Mahasiswa,
     }
 }

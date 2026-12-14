@@ -9,4 +9,8 @@ public interface IKonsultasiService
     Task<KonsultasiServiceResult<List<KonsultasiDto>>> GetByDosenAsync(int dosenId);
     Task<KonsultasiServiceResult<KonsultasiDto>> CreateAsync(KonsultasiCreateDto dto);
     Task<KonsultasiServiceResult<bool>> UpdateAsync(int id, KonsultasiUpdateDto dto);
+    Task<KonsultasiServiceResult<KonsultasiDto>> SetujuiAsync(int id, KonsultasiSetujuiDto dto);
+    Task<KonsultasiServiceResult<KonsultasiDto>> TolakAsync(int id, KonsultasiTolakDto dto);
+    Task<KonsultasiServiceResult<KonsultasiDto>> SelesaikanAsync(int id, KonsultasiSelesaikanDto dto);
+    Task<KonsultasiServiceResult<KonsultasiDto>> BatalkanAsync(int id, KonsultasiBatalkanDto dto);
 }

@@ -94,6 +94,23 @@ public class KonsultasiDAL : IKonsultasiDAL
         return _context.Konsultasi.FirstOrDefaultAsync(k => k.KonsultasiId == id);
     }
 
+    public Task<Konsultasi?> GetEntityWithJadwalByIdAsync(int id)
+    {
+        return _context.Konsultasi
+            .Include(k => k.JadwalKonsultasi)
+            .Include(k => k.Mahasiswa)
+            .FirstOrDefaultAsync(k => k.KonsultasiId == id);
+    }
+
+    public async Task UpdateStatusWithJadwalAsync(Konsultasi konsultasi, JadwalKonsultasi jadwal)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        _context.Entry(konsultasi).State = EntityState.Modified;
+        _context.Entry(jadwal).State = EntityState.Modified;
+        await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
+    }
+
     private static IQueryable<KonsultasiDto> Project(IQueryable<Konsultasi> query)
     {
         return query.Select(k => new KonsultasiDto
