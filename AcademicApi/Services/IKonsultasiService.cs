@@ -13,4 +13,5 @@ public interface IKonsultasiService
     Task<KonsultasiServiceResult<KonsultasiDto>> TolakAsync(int id, KonsultasiTolakDto dto);
     Task<KonsultasiServiceResult<KonsultasiDto>> SelesaikanAsync(int id, KonsultasiSelesaikanDto dto);
     Task<KonsultasiServiceResult<KonsultasiDto>> BatalkanAsync(int id, KonsultasiBatalkanDto dto);
+    Task<KonsultasiServiceResult<KonsultasiDto>> CheckInAsync(int id, KonsultasiCheckInDto dto);
 }

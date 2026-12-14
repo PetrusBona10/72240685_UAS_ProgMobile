@@ -116,6 +116,17 @@ public class KonsultasiController : ControllerBase
         return result.Success ? Ok(result.Data) : Error(result.StatusCode, result.Message!);
     }
 
+    [HttpPost("{id:int}/check-in")]
+    [ProducesResponseType(typeof(KonsultasiDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CheckInAsync(int id, KonsultasiCheckInDto dto)
+    {
+        var result = await _konsultasiService.CheckInAsync(id, dto);
+        return result.Success ? Ok(result.Data) : Error(result.StatusCode, result.Message!);
+    }
+
     private IActionResult Error(int statusCode, string message)
     {
         return StatusCode(statusCode, new { message });

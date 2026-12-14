@@ -3,6 +3,7 @@ using AcademicApi.Data;
 using AcademicApi.DTOs;
 using AcademicApi.Models;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
 
 namespace AcademicApi.Services;
@@ -29,10 +30,14 @@ public class KonsultasiService : IKonsultasiService
         };
 
     private readonly IKonsultasiDAL _konsultasiDal;
+    private readonly int _checkInMinutesBefore;
+    private readonly int _checkInMinutesAfter;
 
-    public KonsultasiService(IKonsultasiDAL konsultasiDal)
+    public KonsultasiService(IKonsultasiDAL konsultasiDal, IConfiguration configuration)
     {
         _konsultasiDal = konsultasiDal;
+        _checkInMinutesBefore = configuration.GetValue<int>("CheckIn:MinutesBefore", 30);
+        _checkInMinutesAfter = configuration.GetValue<int>("CheckIn:MinutesAfter", 60);
     }
 
     public async Task<KonsultasiServiceResult<KonsultasiDto>> GetByIdAsync(int id)
@@ -189,6 +194,84 @@ public class KonsultasiService : IKonsultasiService
     public Task<KonsultasiServiceResult<KonsultasiDto>> BatalkanAsync(int id, KonsultasiBatalkanDto dto)
     {
         return TransitionAsync(id, StatusKonsultasi.Dibatalkan, ActorType.Mahasiswa, dto.MahasiswaId);
+    }
+
+    public async Task<KonsultasiServiceResult<KonsultasiDto>> CheckInAsync(int id, KonsultasiCheckInDto dto)
+    {
+        var konsultasi = await _konsultasiDal.GetEntityWithJadwalByIdAsync(id);
+        if (konsultasi is null)
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status404NotFound, "Konsultasi tidak ditemukan.");
+        }
+
+        if (konsultasi.StatusKonsultasi != StatusKonsultasi.Disetujui)
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status409Conflict, "Check-in hanya dapat dilakukan pada konsultasi berstatus Disetujui.");
+        }
+
+        if (konsultasi.JadwalKonsultasi.Metode != MetodeKonsultasi.TatapMuka)
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status409Conflict, "Check-in hanya tersedia untuk konsultasi TatapMuka.");
+        }
+
+        if (konsultasi.WaktuCheckIn.HasValue)
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status409Conflict, "Check-in sudah dilakukan.");
+        }
+
+        if (dto.Latitude is < -90 or > 90)
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status400BadRequest, "Latitude harus berada antara -90 sampai 90.");
+        }
+
+        if (dto.Longitude is < -180 or > 180)
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status400BadRequest, "Longitude harus berada antara -180 sampai 180.");
+        }
+
+        if (dto.AkurasiLokasi.HasValue && dto.AkurasiLokasi.Value <= 0)
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status400BadRequest, "Akurasi lokasi harus lebih besar dari 0.");
+        }
+
+        if (dto.WaktuCheckIn == default)
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status400BadRequest, "Waktu check-in wajib diisi.");
+        }
+
+        if (dto.WaktuCheckIn > DateTimeOffset.UtcNow.AddMinutes(5))
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status400BadRequest, "Waktu check-in tidak boleh lebih dari 5 menit di masa depan.");
+        }
+
+        var waktuCheckInWib = AppTime.ToWib(dto.WaktuCheckIn);
+        var tanggalCheckIn = DateOnly.FromDateTime(waktuCheckInWib.DateTime);
+        if (tanggalCheckIn != konsultasi.JadwalKonsultasi.Tanggal)
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status400BadRequest, "Tanggal check-in harus sama dengan tanggal jadwal menurut WIB.");
+        }
+
+        var waktuMulaiJadwal = konsultasi.JadwalKonsultasi.Tanggal
+            .ToDateTime(konsultasi.JadwalKonsultasi.JamMulai, DateTimeKind.Unspecified);
+        var waktuCheckInLocal = DateTime.SpecifyKind(waktuCheckInWib.DateTime, DateTimeKind.Unspecified);
+        if (waktuCheckInLocal < waktuMulaiJadwal.AddMinutes(-_checkInMinutesBefore)
+            || waktuCheckInLocal > waktuMulaiJadwal.AddMinutes(_checkInMinutesAfter))
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(
+                StatusCodes.Status400BadRequest,
+                $"Waktu check-in harus berada antara {_checkInMinutesBefore} menit sebelum dan {_checkInMinutesAfter} menit sesudah jam mulai jadwal.");
+        }
+
+        konsultasi.WaktuCheckIn = dto.WaktuCheckIn.UtcDateTime;
+        konsultasi.LatitudeCheckIn = dto.Latitude;
+        konsultasi.LongitudeCheckIn = dto.Longitude;
+        konsultasi.AkurasiLokasi = dto.AkurasiLokasi;
+        await _konsultasiDal.UpdateAsync(konsultasi);
+
+        var updated = await _konsultasiDal.GetByIdAsync(id);
+        return updated is null
+            ? KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status404NotFound, "Konsultasi tidak ditemukan.")
+            : KonsultasiServiceResult<KonsultasiDto>.Ok(updated);
     }
 
     private async Task<KonsultasiServiceResult<KonsultasiDto>> TransitionAsync(
