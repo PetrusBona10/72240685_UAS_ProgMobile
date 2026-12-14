@@ -53,6 +53,8 @@ builder.Services.AddScoped<IDosenDAL, DosenDAL>();
 builder.Services.AddScoped<IMahasiswaDAL, MahasiswaDAL>();
 builder.Services.AddScoped<DosenService>();
 builder.Services.AddScoped<MahasiswaService>();
+builder.Services.AddScoped<IJadwalKonsultasiDAL, JadwalKonsultasiDAL>();
+builder.Services.AddScoped<IJadwalKonsultasiService, JadwalKonsultasiService>();
 
 builder.Services.AddCors(options =>
 {
