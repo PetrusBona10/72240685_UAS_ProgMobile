@@ -14,7 +14,7 @@
             <p class="modal__message">@Message</p>
             <div class="modal__actions">
                 <button class="btn btn-ghost" type="button" disabled="@IsProcessing" @onclick="CancelAsync">Batal</button>
-                <button class="btn btn-danger" type="button" disabled="@IsProcessing" @onclick="ConfirmAsync">
+                <button class="btn @ConfirmButtonClass" type="button" disabled="@IsProcessing" @onclick="ConfirmAsync">
                     @if (IsProcessing)
                     {
                         <span class="btn__spinner" aria-hidden="true"></span>
@@ -41,6 +41,9 @@
 
     [Parameter]
     public string ProcessingText { get; set; } = "Memproses...";
+
+    [Parameter]
+    public string ConfirmButtonClass { get; set; } = "btn-danger";
 
     [Parameter]
     public bool IsProcessing { get; set; }

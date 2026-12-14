@@ -1,0 +1,120 @@
+@page "/dsn/permohonan"
+@inject IUserContext UserContext
+@inject IKonsultasiService KonsultasiService
+@inject NavigationManager Navigation
+
+<div class="page-head">
+    <p class="eyebrow">Kampus Senja · Ruang dosen</p>
+    <h1 class="page-title">Permohonan konsultasi</h1>
+    <p class="page-subtitle">Tinjau permohonan dari mahasiswa bimbingan Anda.</p>
+</div>
+
+@if (_isLoading)
+{
+    <section class="preview-section" aria-label="Memuat permohonan"><LoadingState Count="3" /></section>
+}
+else if (_errorMessage is not null)
+{
+    <section class="preview-section">
+        <ErrorState Title="Permohonan belum tersedia" Message="@_errorMessage" OnRetry="LoadAsync" />
+    </section>
+}
+else
+{
+    <div class="status-filters" role="group" aria-label="Filter status permohonan">
+        @foreach (var status in FilterOptions)
+        {
+            <button type="button"
+                    class="status-filter @(SelectedStatus == status.Value ? "status-filter--active" : null)"
+                    aria-pressed="@(SelectedStatus == status.Value)"
+                    @onclick="() => SelectFilter(status.Value)">
+                @status.Label
+                @if (status.Value is not null)
+                {
+                    <span>@_consultations.Count(item => item.StatusKonsultasi == status.Value)</span>
+                }
+            </button>
+        }
+    </div>
+
+    @if (FilteredConsultations.Count == 0)
+    {
+        <section class="preview-section">
+            <EmptyState Title="Tidak ada permohonan" Message="Belum ada konsultasi dengan status ini." />
+        </section>
+    }
+    else
+    {
+        <section class="consultation-history-list" aria-label="Daftar permohonan konsultasi">
+            @foreach (var consultation in FilteredConsultations)
+            {
+                <a class="card consultation-history-card" href="@($"/dsn/permohonan/{consultation.KonsultasiId}")">
+                    <div class="consultation-history-card__top">
+                        <div class="consultation-history-card__heading">
+                            <span class="eyebrow">@FormatDate(consultation.Tanggal)</span>
+                            <strong>@consultation.JamMulai.ToString("HH:mm") WIB</strong>
+                        </div>
+                        <StatusBadge Status="@consultation.StatusKonsultasi" />
+                    </div>
+                    <h2 class="consultation-history-card__topic">@consultation.NamaMahasiswa</h2>
+                    <p class="student-home__meta">NIM @consultation.Nim · Angkatan @consultation.Angkatan · @consultation.Topik</p>
+                    <span class="consultation-history-card__link">Tinjau permohonan <span aria-hidden="true">›</span></span>
+                </a>
+            }
+        </section>
+    }
+}
+
+@code {
+    private static readonly (string Label, string? Value)[] FilterOptions =
+    [
+        ("Semua", null),
+        ("Diajukan", "Diajukan"),
+        ("Disetujui", "Disetujui"),
+        ("Ditolak", "Ditolak"),
+        ("Selesai", "Selesai"),
+        ("Dibatalkan", "Dibatalkan"),
+    ];
+
+    private List<KonsultasiModel> _consultations = [];
+    private string? SelectedStatus { get; set; }
+    private bool _isLoading = true;
+    private string? _errorMessage;
+
+    private List<KonsultasiModel> FilteredConsultations => _consultations
+        .Where(item => SelectedStatus is null || item.StatusKonsultasi == SelectedStatus)
+        .OrderByDescending(item => item.TanggalPengajuan)
+        .ThenBy(item => item.Tanggal)
+        .ThenBy(item => item.JamMulai)
+        .ToList();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+        if (UserContext.ActiveUserType != "Dosen" || UserContext.ActiveDosenId is null)
+        {
+            Navigation.NavigateTo("/pilih-pengguna", replace: true);
+            _isLoading = false;
+            return;
+        }
+
+        var result = await KonsultasiService.GetByDosenAsync(UserContext.ActiveDosenId.Value);
+        if (result.Success)
+        {
+            _consultations = result.Data ?? [];
+        }
+        else
+        {
+            _errorMessage = result.Message;
+        }
+
+        _isLoading = false;
+    }
+
+    private void SelectFilter(string? status) => SelectedStatus = status;
+
+    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMM yyyy", new System.Globalization.CultureInfo("id-ID"));
+}

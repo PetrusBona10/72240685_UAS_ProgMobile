@@ -1,0 +1,259 @@
+@page "/dsn/permohonan/{Id:int}"
+@inject IUserContext UserContext
+@inject IKonsultasiService KonsultasiService
+@inject ToastService ToastService
+@inject NavigationManager Navigation
+
+<div class="page-head">
+    <a class="text-link" href="/dsn/permohonan">← Kembali ke permohonan</a>
+    <p class="eyebrow">Kampus Senja · Tinjauan dosen</p>
+    <h1 class="page-title">Detail permohonan</h1>
+    <p class="page-subtitle">Tinjau data mahasiswa dan jadwal sebelum memproses konsultasi.</p>
+</div>
+
+@if (_isLoading)
+{
+    <section class="preview-section" aria-label="Memuat detail permohonan"><LoadingState Count="3" /></section>
+}
+else if (_errorMessage is not null)
+{
+    <section class="preview-section">
+        <ErrorState Title="Detail permohonan belum tersedia" Message="@_errorMessage" OnRetry="LoadAsync" />
+    </section>
+}
+else if (_consultation is not null)
+{
+    <article class="card consultation-detail-card">
+        <div class="consultation-detail-card__statusline">
+            <div>
+                <p class="eyebrow">Status permohonan</p>
+                <StatusBadge Status="@_consultation.StatusKonsultasi" />
+            </div>
+            <span class="consultation-detail-card__id">ID #@_consultation.KonsultasiId</span>
+        </div>
+
+        <section class="consultation-detail-section">
+            <h2 class="section-title">Data mahasiswa</h2>
+            <dl class="consultation-detail-grid">
+                <div><dt>Nama</dt><dd>@_consultation.NamaMahasiswa</dd></div>
+                <div><dt>NIM</dt><dd>@_consultation.Nim</dd></div>
+                <div><dt>Angkatan</dt><dd>@_consultation.Angkatan</dd></div>
+            </dl>
+        </section>
+
+        <section class="consultation-detail-section">
+            <h2 class="section-title">Jadwal konsultasi</h2>
+            <dl class="consultation-detail-grid">
+                <div><dt>Tanggal</dt><dd>@FormatDate(_consultation.Tanggal)</dd></div>
+                <div><dt>Waktu</dt><dd>@_consultation.JamMulai.ToString("HH:mm")–@_consultation.JamSelesai.ToString("HH:mm") WIB</dd></div>
+                <div><dt>Metode</dt><dd>@_consultation.Metode</dd></div>
+                <div class="consultation-detail-grid__wide"><dt>Lokasi</dt><dd>@_consultation.Lokasi</dd></div>
+            </dl>
+        </section>
+
+        <section class="consultation-detail-section">
+            <h2 class="section-title">@_consultation.Topik</h2>
+            <p class="consultation-detail-card__description">@_consultation.Deskripsi</p>
+        </section>
+
+        @if (!string.IsNullOrWhiteSpace(_consultation.AlasanPenolakan))
+        {
+            <section class="consultation-detail-note consultation-detail-note--rejected">
+                <h2>Alasan penolakan</h2>
+                <p>@_consultation.AlasanPenolakan</p>
+            </section>
+        }
+        @if (!string.IsNullOrWhiteSpace(_consultation.CatatanDosen))
+        {
+            <section class="consultation-detail-note">
+                <h2>Catatan dosen</h2>
+                <p>@_consultation.CatatanDosen</p>
+            </section>
+        }
+
+        @if (_consultation.StatusKonsultasi == "Diajukan")
+        {
+            <div class="detail-action-row detail-action-row--main">
+                <button class="btn btn-primary btn--sm" type="button" disabled="@_isBusy" @onclick="OpenApproveDialog">Setujui</button>
+                <button class="btn btn-danger btn--sm" type="button" disabled="@_isBusy" @onclick="OpenRejectDialog">Tolak</button>
+            </div>
+        }
+        else if (_consultation.StatusKonsultasi == "Disetujui")
+        {
+            <div class="detail-action-row detail-action-row--main">
+                <button class="btn btn-primary btn--sm" type="button" disabled="@_isBusy" @onclick="GoToResult">Catat hasil konsultasi</button>
+            </div>
+        }
+    </article>
+}
+
+<ConfirmDialog Visible="_approveDialogVisible"
+               Title="Setujui permohonan?"
+               Message="Mahasiswa akan menerima status Disetujui untuk jadwal ini."
+               ConfirmText="Setujui"
+               ProcessingText="Menyetujui..."
+               ConfirmButtonClass="btn-primary"
+               IsProcessing="_isBusy"
+               OnConfirm="ApproveAsync"
+               OnCancel="CloseApproveDialog" />
+
+@if (_rejectDialogVisible)
+{
+    <div class="modal-backdrop" @onclick="CloseRejectDialogAsync">
+        <section class="modal reject-dialog" role="dialog" aria-modal="true" aria-labelledby="reject-dialog-title" @onclick:stopPropagation="true">
+            <span class="modal__icon modal__icon--danger" aria-hidden="true">!</span>
+            <h2 class="modal__title" id="reject-dialog-title">Tolak permohonan</h2>
+            <p class="modal__message">Tuliskan alasan agar mahasiswa memahami keputusan Anda.</p>
+            <EditForm Model="_rejectForm" OnValidSubmit="RejectAsync" class="reject-dialog__form">
+                <DataAnnotationsValidator />
+                <div class="form-group">
+                    <label class="form-label" for="rejection-reason">Alasan penolakan</label>
+                    <InputTextArea id="rejection-reason" class="form-control reject-dialog__textarea" maxlength="500" @bind-Value="_rejectForm.AlasanPenolakan" @bind-Value:event="oninput" disabled="@_isBusy" />
+                    <div class="schedule-form__counter">
+                        <ValidationMessage For="@(() => _rejectForm.AlasanPenolakan)" />
+                        <span>@_rejectForm.AlasanPenolakan.Length/500</span>
+                    </div>
+                </div>
+                <div class="modal__actions">
+                    <button class="btn btn-ghost" type="button" disabled="@_isBusy" @onclick="CloseRejectDialogAsync">Batal</button>
+                    <button class="btn btn-danger" type="submit" disabled="@(_isBusy || string.IsNullOrWhiteSpace(_rejectForm.AlasanPenolakan))">
+                        @if (_isBusy) { <span class="btn__spinner" aria-hidden="true"></span> }
+                        @(_isBusy ? "Mengirim..." : "Kirim penolakan")
+                    </button>
+                </div>
+            </EditForm>
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private KonsultasiModel? _consultation;
+    private TolakKonsultasiFormModel _rejectForm = new();
+    private bool _isLoading = true;
+    private bool _isBusy;
+    private bool _approveDialogVisible;
+    private bool _rejectDialogVisible;
+    private string? _errorMessage;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+        if (UserContext.ActiveUserType != "Dosen" || UserContext.ActiveDosenId is null)
+        {
+            Navigation.NavigateTo("/pilih-pengguna", replace: true);
+            _isLoading = false;
+            return;
+        }
+
+        var result = await KonsultasiService.GetByIdAsync(Id);
+        if (result.Success && result.Data?.DosenId == UserContext.ActiveDosenId.Value)
+        {
+            _consultation = result.Data;
+        }
+        else
+        {
+            _consultation = null;
+            _errorMessage = result.Success ? "Permohonan ini bukan milik dosen aktif." : result.Message;
+        }
+
+        _isLoading = false;
+    }
+
+    private void OpenApproveDialog()
+    {
+        if (!_isBusy && _consultation?.StatusKonsultasi == "Diajukan")
+        {
+            _approveDialogVisible = true;
+        }
+    }
+
+    private Task CloseApproveDialog()
+    {
+        if (!_isBusy)
+        {
+            _approveDialogVisible = false;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private void OpenRejectDialog()
+    {
+        if (_isBusy || _consultation?.StatusKonsultasi != "Diajukan" || UserContext.ActiveDosenId is null)
+        {
+            return;
+        }
+
+        _rejectForm = new TolakKonsultasiFormModel { DosenId = UserContext.ActiveDosenId.Value };
+        _rejectDialogVisible = true;
+    }
+
+    private Task CloseRejectDialogAsync()
+    {
+        if (!_isBusy)
+        {
+            _rejectDialogVisible = false;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task ApproveAsync()
+    {
+        if (_consultation is null || UserContext.ActiveDosenId is null || _isBusy)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        var result = await KonsultasiService.SetujuiAsync(_consultation.KonsultasiId, UserContext.ActiveDosenId.Value);
+        _approveDialogVisible = false;
+        _isBusy = false;
+        if (!result.Success)
+        {
+            ToastService.ShowError("Permohonan gagal disetujui", result.Message);
+            return;
+        }
+
+        ToastService.ShowSuccess("Permohonan disetujui", result.Message);
+        await LoadAsync();
+    }
+
+    private async Task RejectAsync()
+    {
+        if (_consultation is null || UserContext.ActiveDosenId is null || _isBusy || string.IsNullOrWhiteSpace(_rejectForm.AlasanPenolakan))
+        {
+            return;
+        }
+
+        _rejectForm.DosenId = UserContext.ActiveDosenId.Value;
+        _isBusy = true;
+        var result = await KonsultasiService.TolakAsync(_consultation.KonsultasiId, _rejectForm);
+        _rejectDialogVisible = false;
+        _isBusy = false;
+        if (!result.Success)
+        {
+            ToastService.ShowError("Permohonan gagal ditolak", result.Message);
+            return;
+        }
+
+        ToastService.ShowSuccess("Permohonan ditolak", result.Message);
+        await LoadAsync();
+    }
+
+    private void GoToResult()
+    {
+        if (!_isBusy && _consultation?.StatusKonsultasi == "Disetujui")
+        {
+            Navigation.NavigateTo($"/dsn/hasil/{Id}");
+        }
+    }
+
+    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
+}

@@ -137,6 +137,7 @@ public class KonsultasiDAL : IKonsultasiDAL
             NamaDosen = k.JadwalKonsultasi.Dosen.NamaDosen,
             Nim = k.Mahasiswa.Nim,
             NamaMahasiswa = k.Mahasiswa.NamaMahasiswa,
+            Angkatan = k.Mahasiswa.Angkatan,
         });
     }
 }

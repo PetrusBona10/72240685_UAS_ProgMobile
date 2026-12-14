@@ -24,4 +24,5 @@ public class KonsultasiModel
     public string NamaDosen { get; set; } = string.Empty;
     public string Nim { get; set; } = string.Empty;
     public string NamaMahasiswa { get; set; } = string.Empty;
+    public int Angkatan { get; set; }
 }

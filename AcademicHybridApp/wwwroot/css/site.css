@@ -1953,6 +1953,30 @@ textarea.form-control {
     color: var(--muted);
 }
 
+.reject-dialog__form,
+.result-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.reject-dialog__form .form-group {
+    margin-bottom: 0;
+}
+
+.reject-dialog__textarea,
+.result-form__textarea {
+    min-height: 132px;
+    resize: vertical;
+}
+
+.modal__icon--danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+    font-size: 1.1rem;
+    font-weight: 850;
+}
+
 @media (max-width: 480px) {
     .consultation-detail-grid {
         grid-template-columns: 1fr;

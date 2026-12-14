@@ -1,0 +1,162 @@
+@page "/dsn/hasil/{Id:int}"
+@inject IUserContext UserContext
+@inject IKonsultasiService KonsultasiService
+@inject ToastService ToastService
+@inject NavigationManager Navigation
+
+<div class="page-head">
+    <a class="text-link" href="@($"/dsn/permohonan/{Id}")">← Kembali ke permohonan</a>
+    <p class="eyebrow">Kampus Senja · Catatan dosen</p>
+    <h1 class="page-title">Hasil konsultasi</h1>
+    <p class="page-subtitle">Catat kesimpulan konsultasi untuk mahasiswa.</p>
+</div>
+
+@if (_isLoading)
+{
+    <section class="preview-section" aria-label="Memuat konsultasi"><LoadingState Count="2" /></section>
+}
+else if (_errorMessage is not null)
+{
+    <section class="preview-section">
+        <ErrorState Title="Konsultasi belum tersedia" Message="@_errorMessage" OnRetry="LoadAsync" />
+    </section>
+}
+else if (_consultation is not null)
+{
+    <article class="card consultation-detail-card">
+        <div class="consultation-detail-card__statusline">
+            <div>
+                <p class="eyebrow">@_consultation.NamaMahasiswa · NIM @_consultation.Nim</p>
+                <h2 class="section-title">@_consultation.Topik</h2>
+            </div>
+            <StatusBadge Status="@_consultation.StatusKonsultasi" />
+        </div>
+        <p class="student-home__meta">@FormatDate(_consultation.Tanggal) · @_consultation.JamMulai.ToString("HH:mm") WIB · @_consultation.Metode</p>
+
+        @if (_consultation.StatusKonsultasi == "Disetujui")
+        {
+            <EditForm Model="_form" OnValidSubmit="OpenConfirmationAsync" class="result-form">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="validation-summary" />
+                <div class="form-group">
+                    <label class="form-label" for="consultation-result">Catatan hasil konsultasi</label>
+                    <InputTextArea id="consultation-result" class="form-control result-form__textarea" maxlength="1000" @bind-Value="_form.CatatanDosen" @bind-Value:event="oninput" disabled="@_isBusy" placeholder="Tuliskan hasil, arahan, atau tindak lanjut konsultasi." />
+                    <div class="schedule-form__counter">
+                        <ValidationMessage For="@(() => _form.CatatanDosen)" />
+                        <span>@_form.CatatanDosen.Length/1000</span>
+                    </div>
+                </div>
+                <div class="detail-action-row detail-action-row--main">
+                    <button class="btn btn-primary" type="submit" disabled="@(_isBusy || string.IsNullOrWhiteSpace(_form.CatatanDosen))">
+                        @( _isBusy ? "Menyelesaikan..." : "Selesaikan Konsultasi")
+                    </button>
+                </div>
+            </EditForm>
+        }
+        else if (_consultation.StatusKonsultasi == "Selesai")
+        {
+            <section class="consultation-detail-note">
+                <h2>Catatan hasil</h2>
+                <p>@_consultation.CatatanDosen</p>
+            </section>
+            <EmptyState Title="Konsultasi sudah selesai" Message="Status selesai bersifat final dan tidak dapat diproses kembali." />
+        }
+        else
+        {
+            <EmptyState Title="Konsultasi belum dapat diselesaikan" Message="Catatan hasil hanya dapat dikirim saat konsultasi berstatus Disetujui." />
+        }
+    </article>
+}
+
+<ConfirmDialog Visible="_confirmVisible"
+               Title="Selesaikan konsultasi?"
+               Message="Aksi ini bersifat final. Pastikan catatan hasil sudah benar sebelum melanjutkan."
+               ConfirmText="Selesaikan"
+               ProcessingText="Menyelesaikan..."
+               IsProcessing="_isBusy"
+               OnConfirm="CompleteAsync"
+               OnCancel="CloseConfirmation" />
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private KonsultasiModel? _consultation;
+    private SelesaikanKonsultasiFormModel _form = new();
+    private bool _isLoading = true;
+    private bool _isBusy;
+    private bool _confirmVisible;
+    private string? _errorMessage;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+        if (UserContext.ActiveUserType != "Dosen" || UserContext.ActiveDosenId is null)
+        {
+            Navigation.NavigateTo("/pilih-pengguna", replace: true);
+            _isLoading = false;
+            return;
+        }
+
+        var result = await KonsultasiService.GetByIdAsync(Id);
+        if (result.Success && result.Data?.DosenId == UserContext.ActiveDosenId.Value)
+        {
+            _consultation = result.Data;
+            _form = new SelesaikanKonsultasiFormModel { DosenId = UserContext.ActiveDosenId.Value };
+        }
+        else
+        {
+            _consultation = null;
+            _errorMessage = result.Success ? "Konsultasi ini bukan milik dosen aktif." : result.Message;
+        }
+
+        _isLoading = false;
+    }
+
+    private Task OpenConfirmationAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(_form.CatatanDosen) && !_isBusy && _consultation?.StatusKonsultasi == "Disetujui")
+        {
+            _confirmVisible = true;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private Task CloseConfirmation()
+    {
+        if (!_isBusy)
+        {
+            _confirmVisible = false;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task CompleteAsync()
+    {
+        if (_consultation is null || UserContext.ActiveDosenId is null || _isBusy || string.IsNullOrWhiteSpace(_form.CatatanDosen))
+        {
+            return;
+        }
+
+        _form.DosenId = UserContext.ActiveDosenId.Value;
+        _isBusy = true;
+        var result = await KonsultasiService.SelesaikanAsync(_consultation.KonsultasiId, _form);
+        _confirmVisible = false;
+        _isBusy = false;
+        if (!result.Success)
+        {
+            ToastService.ShowError("Konsultasi gagal diselesaikan", result.Message);
+            return;
+        }
+
+        ToastService.ShowSuccess("Konsultasi selesai", result.Message);
+        await LoadAsync();
+    }
+
+    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
+}

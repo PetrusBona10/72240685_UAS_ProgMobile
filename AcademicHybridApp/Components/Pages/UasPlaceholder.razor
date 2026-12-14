@@ -1,7 +1,6 @@
 @page "/mhs"
 @page "/mhs/sinkron"
 @page "/dsn"
-@page "/dsn/permohonan"
 @inject NavigationManager Navigation
 
 <div class="page-head">
@@ -26,7 +25,6 @@
 
     private string Title => Path switch
     {
-        "/dsn/permohonan" => "Permohonan Konsultasi",
         "/mhs/sinkron" => "Sinkronisasi",
         _ => "Beranda",
     };
