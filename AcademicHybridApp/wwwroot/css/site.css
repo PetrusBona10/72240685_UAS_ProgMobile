@@ -1600,6 +1600,264 @@ textarea.form-control {
     line-height: 1.55;
 }
 
+.status-badge {
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: var(--radius-pill);
+    font-size: 0.6875rem;
+    font-weight: 850;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.status-badge--diajukan {
+    background: var(--amber-soft);
+    color: #805315;
+}
+
+.status-badge--disetujui {
+    background: var(--teal-soft);
+    color: var(--teal-deep);
+}
+
+.status-badge--ditolak {
+    background: var(--danger-soft);
+    color: #9A3412;
+}
+
+.status-badge--selesai {
+    background: var(--success-soft);
+    color: #4D6B16;
+}
+
+.status-badge--dibatalkan,
+.status-badge--lainnya {
+    background: #ECEFF3;
+    color: #5B6478;
+}
+
+.status-filters {
+    display: flex;
+    gap: 8px;
+    padding: 2px 0 5px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+.status-filter {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 750;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.status-filter span {
+    display: grid;
+    min-width: 19px;
+    height: 19px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--surface-muted);
+    color: inherit;
+    font-size: 0.625rem;
+}
+
+.status-filter:hover,
+.status-filter--active {
+    border-color: var(--teal);
+    background: var(--teal-soft);
+    color: var(--teal-deep);
+}
+
+.consultation-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.consultation-history-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 17px;
+    color: inherit;
+    text-decoration: none;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.consultation-history-card:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-float);
+}
+
+.consultation-history-card__top,
+.consultation-detail-card__statusline,
+.consultation-detail-section__heading,
+.detail-action-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.consultation-history-card__heading {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.consultation-history-card__heading strong {
+    font-size: 0.9375rem;
+}
+
+.consultation-history-card__topic {
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.consultation-history-card__link {
+    align-self: flex-end;
+    color: var(--teal-deep);
+    font-size: 0.75rem;
+    font-weight: 800;
+}
+
+.consultation-history-card__link span {
+    font-size: 1rem;
+}
+
+.consultation-detail-card {
+    gap: 18px;
+}
+
+.consultation-detail-card__statusline > div {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+.consultation-detail-card__id {
+    color: var(--muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+}
+
+.consultation-detail-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+}
+
+.consultation-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+}
+
+.consultation-detail-grid > div {
+    min-width: 0;
+    padding: 11px 12px;
+    border-radius: 13px;
+    background: var(--surface-muted);
+}
+
+.consultation-detail-grid__wide {
+    grid-column: 1 / -1;
+}
+
+.consultation-detail-grid dt {
+    margin-bottom: 3px;
+    color: var(--muted);
+    font-size: 0.625rem;
+    font-weight: 750;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.consultation-detail-grid dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: var(--ink);
+    font-size: 0.8125rem;
+    font-weight: 750;
+}
+
+.consultation-detail-note {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 13px 14px;
+    border-radius: 14px;
+    background: var(--success-soft);
+    color: var(--ink);
+}
+
+.consultation-detail-note h2 {
+    font-size: 0.75rem;
+    font-weight: 850;
+}
+
+.consultation-detail-note p {
+    color: var(--muted);
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+.consultation-detail-note--rejected {
+    background: var(--danger-soft);
+}
+
+.consultation-detail-note--checkin {
+    background: var(--teal-soft);
+}
+
+.consultation-edit-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.detail-action-row {
+    flex-wrap: wrap;
+}
+
+.detail-action-row--main {
+    justify-content: flex-start;
+    padding-top: 4px;
+}
+
+@media (max-width: 480px) {
+    .consultation-detail-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .consultation-detail-grid__wide {
+        grid-column: auto;
+    }
+
+    .consultation-detail-card__statusline,
+    .consultation-history-card__top {
+        align-items: flex-start;
+    }
+}
+
 @media (max-width: 620px) {
     .student-home-grid {
         grid-template-columns: 1fr;

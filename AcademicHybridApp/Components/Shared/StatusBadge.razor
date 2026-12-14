@@ -1,0 +1,16 @@
+<span class="status-badge status-badge--@StatusClass" role="status">@Status</span>
+
+@code {
+    [Parameter]
+    public string Status { get; set; } = string.Empty;
+
+    private string StatusClass => Status switch
+    {
+        "Diajukan" => "diajukan",
+        "Disetujui" => "disetujui",
+        "Ditolak" => "ditolak",
+        "Selesai" => "selesai",
+        "Dibatalkan" => "dibatalkan",
+        _ => "lainnya",
+    };
+}

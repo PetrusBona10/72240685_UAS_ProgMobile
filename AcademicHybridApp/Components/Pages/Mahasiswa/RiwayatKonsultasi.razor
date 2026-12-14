@@ -1,0 +1,124 @@
+@page "/mhs/konsultasi"
+@inject IUserContext UserContext
+@inject IKonsultasiService KonsultasiService
+@inject NavigationManager Navigation
+
+<div class="page-head">
+    <p class="eyebrow">Kampus Senja · Perwalian</p>
+    <h1 class="page-title">Konsultasi saya</h1>
+    <p class="page-subtitle">Pantau status permohonan dan riwayat konsultasi dengan dosen wali.</p>
+</div>
+
+@if (_isLoading)
+{
+    <section class="preview-section" aria-label="Memuat riwayat konsultasi">
+        <LoadingState Count="3" />
+    </section>
+}
+else if (_errorMessage is not null)
+{
+    <section class="preview-section">
+        <ErrorState Title="Riwayat konsultasi belum tersedia" Message="@_errorMessage" OnRetry="LoadAsync" />
+    </section>
+}
+else
+{
+    <div class="status-filters" role="group" aria-label="Filter status konsultasi">
+        @foreach (var status in FilterOptions)
+        {
+            <button type="button"
+                    class="status-filter @(SelectedStatus == status.Value ? "status-filter--active" : null)"
+                    aria-pressed="@(SelectedStatus == status.Value)"
+                    @onclick="() => SelectFilter(status.Value)">
+                @status.Label
+                @if (status.Value is not null)
+                {
+                    <span>@_consultations.Count(item => item.StatusKonsultasi == status.Value)</span>
+                }
+            </button>
+        }
+    </div>
+
+    @if (FilteredConsultations.Count == 0)
+    {
+        <section class="preview-section">
+            <EmptyState Title="Belum ada konsultasi" Message="Belum ada permohonan dengan status ini.">
+                <a class="btn btn-primary btn--sm" href="/mhs/jadwal">Lihat jadwal tersedia</a>
+            </EmptyState>
+        </section>
+    }
+    else
+    {
+        <section class="consultation-history-list" aria-label="Daftar konsultasi">
+            @foreach (var consultation in FilteredConsultations)
+            {
+                <a class="card consultation-history-card" href="@($"/mhs/konsultasi/{consultation.KonsultasiId}")">
+                    <div class="consultation-history-card__top">
+                        <div class="consultation-history-card__heading">
+                            <span class="eyebrow">@FormatDate(consultation.Tanggal)</span>
+                            <strong>@consultation.JamMulai.ToString("HH:mm") WIB</strong>
+                        </div>
+                        <StatusBadge Status="@consultation.StatusKonsultasi" />
+                    </div>
+                    <h2 class="consultation-history-card__topic">@consultation.Topik</h2>
+                    <p class="student-home__meta">@consultation.NamaDosen · @consultation.Metode · @consultation.Lokasi</p>
+                    <span class="consultation-history-card__link">Lihat detail <span aria-hidden="true">›</span></span>
+                </a>
+            }
+        </section>
+    }
+}
+
+@code {
+    private static readonly (string Label, string? Value)[] FilterOptions =
+    [
+        ("Semua", null),
+        ("Diajukan", "Diajukan"),
+        ("Disetujui", "Disetujui"),
+        ("Ditolak", "Ditolak"),
+        ("Selesai", "Selesai"),
+        ("Dibatalkan", "Dibatalkan"),
+    ];
+
+    private List<KonsultasiModel> _consultations = [];
+    private string? SelectedStatus { get; set; }
+    private bool _isLoading = true;
+    private string? _errorMessage;
+
+    private List<KonsultasiModel> FilteredConsultations => _consultations
+        .Where(item => SelectedStatus is null || item.StatusKonsultasi == SelectedStatus)
+        .OrderByDescending(item => item.Tanggal)
+        .ThenByDescending(item => item.JamMulai)
+        .ThenByDescending(item => item.TanggalPengajuan)
+        .ToList();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+        if (UserContext.ActiveUserType != "Mahasiswa" || UserContext.ActiveMahasiswaId is null)
+        {
+            Navigation.NavigateTo("/pilih-pengguna", replace: true);
+            _isLoading = false;
+            return;
+        }
+
+        var result = await KonsultasiService.GetByMahasiswaAsync(UserContext.ActiveMahasiswaId.Value);
+        if (result.Success)
+        {
+            _consultations = result.Data ?? [];
+        }
+        else
+        {
+            _errorMessage = result.Message;
+        }
+
+        _isLoading = false;
+    }
+
+    private void SelectFilter(string? status) => SelectedStatus = status;
+
+    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMM yyyy", new System.Globalization.CultureInfo("id-ID"));
+}
