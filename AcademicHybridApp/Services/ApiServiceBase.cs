@@ -98,7 +98,7 @@ namespace AcademicHybridApp.Services
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    return ServiceResult<T>.Fail(await ApiErrorReader.ReadMessageAsync(response));
+                    return ServiceResult<T>.Fail(await ApiErrorReader.ReadMessageAsync(response), (int)response.StatusCode);
                 }
 
                 return await readSuccess(response);
@@ -135,7 +135,7 @@ namespace AcademicHybridApp.Services
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    return ServiceResult.Fail(await ApiErrorReader.ReadMessageAsync(response));
+                    return ServiceResult.Fail(await ApiErrorReader.ReadMessageAsync(response), (int)response.StatusCode);
                 }
 
                 return await readSuccess(response);

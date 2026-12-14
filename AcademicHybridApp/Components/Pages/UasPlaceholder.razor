@@ -1,5 +1,4 @@
 @page "/mhs"
-@page "/mhs/jadwal"
 @page "/mhs/konsultasi"
 @page "/mhs/sinkron"
 @page "/dsn"
@@ -31,9 +30,16 @@
     {
         "/dsn/jadwal" => "Jadwal Saya",
         "/dsn/permohonan" => "Permohonan Konsultasi",
-        "/mhs/jadwal" => "Pilih Jadwal",
         "/mhs/konsultasi" => "Konsultasi Saya",
         "/mhs/sinkron" => "Sinkronisasi",
         _ => "Beranda",
     };
+
+    protected override void OnParametersSet()
+    {
+        if (Path.Equals("/mhs", StringComparison.OrdinalIgnoreCase))
+        {
+            Navigation.NavigateTo("/mhs/beranda", replace: true);
+        }
+    }
 }

@@ -19,7 +19,7 @@
                     {
                         <span class="btn__spinner" aria-hidden="true"></span>
                     }
-                    Hapus
+                    @(IsProcessing ? ProcessingText : ConfirmText)
                 </button>
             </div>
         </div>
@@ -35,6 +35,12 @@
 
     [Parameter]
     public string Message { get; set; } = "Data yang dihapus tidak dapat dikembalikan.";
+
+    [Parameter]
+    public string ConfirmText { get; set; } = "Hapus";
+
+    [Parameter]
+    public string ProcessingText { get; set; } = "Memproses...";
 
     [Parameter]
     public bool IsProcessing { get; set; }

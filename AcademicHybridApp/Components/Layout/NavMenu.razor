@@ -4,7 +4,7 @@
     <div class="bottom-nav__inner @(Items.Count == 4 ? "bottom-nav__inner--four" : null)">
         @foreach (var item in Items)
         {
-            <NavLink class="bottom-nav__link" href="@item.Href" Match="@(item.Href == "/" || item.Href == "/mhs" || item.Href == "/dsn" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+            <NavLink class="bottom-nav__link" href="@item.Href" Match="@(item.Href == "/" || item.Href == "/mhs/beranda" || item.Href == "/dsn" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     @if (item.Icon == "home")
                     {
@@ -42,7 +42,7 @@
     {
         "Mahasiswa" =>
         [
-            new("/mhs", "Beranda", "home"),
+            new("/mhs/beranda", "Beranda", "home"),
             new("/mhs/jadwal", "Jadwal", "calendar"),
             new("/mhs/konsultasi", "Konsultasi", "message"),
             new("/mhs/sinkron", "Sinkron", "sync"),

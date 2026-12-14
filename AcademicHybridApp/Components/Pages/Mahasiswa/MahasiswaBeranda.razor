@@ -1,0 +1,160 @@
+@page "/mhs/beranda"
+@inject IUserContext UserContext
+@inject IMahasiswaService MahasiswaService
+@inject IDosenService DosenService
+@inject IKonsultasiService KonsultasiService
+@inject NavigationManager Navigation
+
+<div class="page-head">
+    <p class="eyebrow">Kampus Senja · Ruang mahasiswa</p>
+    <h1 class="page-title">Beranda</h1>
+    <p class="page-subtitle">Ringkasan perwalian dan konsultasi akademik Anda.</p>
+</div>
+
+@if (_isLoading)
+{
+    <section class="preview-section" aria-label="Memuat beranda mahasiswa">
+        <LoadingState Count="3" />
+    </section>
+}
+else if (_errorMessage is not null)
+{
+    <section class="preview-section">
+        <ErrorState Title="Beranda belum tersedia" Message="@_errorMessage" OnRetry="LoadAsync" />
+    </section>
+}
+else
+{
+    <section class="student-home-grid">
+        <article class="card student-info-card">
+            <span class="role-card__icon" aria-hidden="true">DW</span>
+            <div class="student-info-card__body">
+                <p class="eyebrow">Dosen wali</p>
+                <h2 class="section-title">@(_dosenWali?.NamaDosen ?? "Belum ditentukan")</h2>
+                @if (_dosenWali is not null)
+                {
+                    <p class="student-home__meta">@_dosenWali.Prodi · @_dosenWali.Email</p>
+                }
+            </div>
+        </article>
+
+        <article class="card student-next-card">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Agenda berikutnya</p>
+                    <h2 class="section-title">Konsultasi</h2>
+                </div>
+                @if (_konsultasiBerikutnya is not null)
+                {
+                    <span class="status-pill">@_konsultasiBerikutnya.StatusKonsultasi</span>
+                }
+            </div>
+            @if (_konsultasiBerikutnya is null)
+            {
+                <EmptyState Title="Belum ada konsultasi mendatang" Message="Pilih jadwal dosen wali untuk mengajukan konsultasi.">
+                    <a class="btn btn-primary btn--sm" href="/mhs/jadwal">Lihat jadwal</a>
+                </EmptyState>
+            }
+            else
+            {
+                <p class="student-next-card__date">@FormatDate(_konsultasiBerikutnya.Tanggal) · @_konsultasiBerikutnya.JamMulai.ToString("HH:mm")–@_konsultasiBerikutnya.JamSelesai.ToString("HH:mm") WIB</p>
+                <p class="student-home__meta">@_konsultasiBerikutnya.NamaDosen · @_konsultasiBerikutnya.Metode</p>
+                <p class="student-next-card__topic">@_konsultasiBerikutnya.Topik</p>
+            }
+        </article>
+    </section>
+
+    <section class="preview-section">
+        <div class="section-heading">
+            <h2 class="section-title">Ringkasan permohonan</h2>
+            <a class="text-link" href="/mhs/konsultasi">Lihat konsultasi</a>
+        </div>
+        <div class="student-status-grid">
+            @foreach (var status in StatusRingkasan)
+            {
+                <article class="card student-status-card">
+                    <span class="student-status-card__label">@status.Label</span>
+                    <strong class="student-status-card__value">@CountStatus(status.Status)</strong>
+                </article>
+            }
+        </div>
+    </section>
+
+    <section class="connection-placeholder" aria-label="Indikator koneksi">
+        <span class="connection-placeholder__icon" aria-hidden="true">↻</span>
+        <div>
+            <strong>Kesiapan sinkronisasi</strong>
+            <p>Indikator koneksi dan mode offline akan tersedia pada tahap berikutnya.</p>
+        </div>
+        <span class="badge badge--neutral">Segera hadir</span>
+    </section>
+}
+
+@code {
+    private static readonly (string Status, string Label)[] StatusRingkasan =
+    [
+        ("Diajukan", "Diajukan"),
+        ("Disetujui", "Disetujui"),
+        ("Ditolak", "Ditolak"),
+        ("Selesai", "Selesai"),
+        ("Dibatalkan", "Dibatalkan"),
+    ];
+
+    private List<KonsultasiModel> _konsultasi = [];
+    private DosenModel? _dosenWali;
+    private KonsultasiModel? _konsultasiBerikutnya;
+    private bool _isLoading = true;
+    private string? _errorMessage;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+        var mahasiswaId = UserContext.ActiveMahasiswaId;
+        if (UserContext.ActiveUserType != "Mahasiswa" || mahasiswaId is null)
+        {
+            Navigation.NavigateTo("/pilih-pengguna", replace: true);
+            _isLoading = false;
+            return;
+        }
+
+        var mahasiswaResult = await MahasiswaService.GetByIdAsync(mahasiswaId.Value);
+        if (!mahasiswaResult.Success || mahasiswaResult.Data is null)
+        {
+            _errorMessage = mahasiswaResult.Message;
+            _isLoading = false;
+            return;
+        }
+
+        var dosenResult = await DosenService.GetByIdAsync(mahasiswaResult.Data.DosenId);
+        var konsultasiResult = await KonsultasiService.GetByMahasiswaAsync(mahasiswaId.Value);
+        if (!dosenResult.Success || dosenResult.Data is null)
+        {
+            _errorMessage = dosenResult.Message;
+        }
+        else if (!konsultasiResult.Success)
+        {
+            _errorMessage = konsultasiResult.Message;
+        }
+        else
+        {
+            _dosenWali = dosenResult.Data;
+            _konsultasi = konsultasiResult.Data ?? [];
+            var nowWib = DateTime.UtcNow.AddHours(7);
+            _konsultasiBerikutnya = _konsultasi
+                .Where(item => item.StatusKonsultasi is "Diajukan" or "Disetujui")
+                .Where(item => item.Tanggal.ToDateTime(item.JamMulai, DateTimeKind.Unspecified) >= nowWib)
+                .OrderBy(item => item.Tanggal)
+                .ThenBy(item => item.JamMulai)
+                .FirstOrDefault();
+        }
+
+        _isLoading = false;
+    }
+
+    private int CountStatus(string status) => _konsultasi.Count(item => item.StatusKonsultasi == status);
+
+    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM", new System.Globalization.CultureInfo("id-ID"));
+}

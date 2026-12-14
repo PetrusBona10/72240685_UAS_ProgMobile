@@ -1,0 +1,199 @@
+@page "/mhs/ajukan/{JadwalId:int}"
+@inject IUserContext UserContext
+@inject IJadwalKonsultasiService JadwalService
+@inject IKonsultasiService KonsultasiService
+@inject ToastService ToastService
+@inject NavigationManager Navigation
+
+<div class="page-head">
+    <a class="text-link" href="/mhs/jadwal">← Kembali ke jadwal</a>
+    <p class="eyebrow">Kampus Senja · Permohonan</p>
+    <h1 class="page-title">Ajukan konsultasi</h1>
+    <p class="page-subtitle">Lengkapi topik dan deskripsi agar dosen wali dapat meninjau permohonan Anda.</p>
+</div>
+
+@if (_isLoading)
+{
+    <section class="preview-section" aria-label="Memuat ringkasan jadwal">
+        <LoadingState Count="2" />
+    </section>
+}
+else if (_loadError is not null)
+{
+    <section class="preview-section">
+        <ErrorState Title="Jadwal tidak dapat dimuat" Message="@_loadError" OnRetry="LoadScheduleAsync" />
+    </section>
+}
+else if (_jadwal is null)
+{
+    <section class="preview-section">
+        <EmptyState Title="Jadwal tidak ditemukan" Message="Jadwal ini mungkin sudah tidak tersedia.">
+            <a class="btn btn-primary btn--sm" href="/mhs/jadwal">Pilih jadwal lain</a>
+        </EmptyState>
+    </section>
+}
+else if (_jadwal.StatusJadwal != "Tersedia")
+{
+    <section class="preview-section">
+        <EmptyState Title="Jadwal sudah tidak tersedia" Message="Pilih jadwal lain dari daftar jadwal dosen wali.">
+            <a class="btn btn-primary btn--sm" href="/mhs/jadwal">Muat ulang jadwal</a>
+        </EmptyState>
+    </section>
+}
+else
+{
+    <article class="card request-schedule-summary">
+        <div class="schedule-card__top">
+            <div>
+                <p class="eyebrow">Ringkasan jadwal</p>
+                <h2 class="section-title">@FormatDate(_jadwal.Tanggal)</h2>
+            </div>
+            <span class="method-badge @(_jadwal.Metode == "Online" ? "method-badge--online" : "method-badge--onsite")">@_jadwal.Metode</span>
+        </div>
+        <p class="schedule-card__time">@_jadwal.JamMulai.ToString("HH:mm")–@_jadwal.JamSelesai.ToString("HH:mm") WIB</p>
+        <p class="schedule-card__location">@_jadwal.Lokasi</p>
+        @if (!string.IsNullOrWhiteSpace(_jadwal.Keterangan))
+        {
+            <p class="schedule-card__note">@_jadwal.Keterangan</p>
+        }
+    </article>
+
+    @if (_submitError is not null)
+    {
+        <section class="preview-section">
+            <ErrorState Title="Permohonan belum berhasil dikirim" Message="@_submitError" OnRetry="SubmitAsync" />
+        </section>
+    }
+
+    <EditForm Model="_form" OnValidSubmit="OpenConfirmationAsync" class="card request-form">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="validation-summary" />
+        <div class="form-field">
+            <label class="form-label" for="request-topic">Topik konsultasi</label>
+            <InputText id="request-topic" class="form-control" maxlength="150" @bind-Value="_form.Topik" @bind-Value:event="oninput" placeholder="Contoh: Diskusi rencana penelitian" />
+            <div class="request-form__meta">
+                <ValidationMessage For="@(() => _form.Topik)" />
+                <span>@_form.Topik.Length/150</span>
+            </div>
+        </div>
+        <div class="form-field">
+            <label class="form-label" for="request-description">Deskripsi</label>
+            <InputTextArea id="request-description" class="form-control request-form__textarea" maxlength="1000" @bind-Value="_form.Deskripsi" @bind-Value:event="oninput" placeholder="Jelaskan hal yang ingin dikonsultasikan." />
+            <div class="request-form__meta">
+                <ValidationMessage For="@(() => _form.Deskripsi)" />
+                <span>@_form.Deskripsi.Length/1000</span>
+            </div>
+        </div>
+        <div class="request-form__actions">
+            <button class="btn btn-primary" type="submit" disabled="@_isSubmitting">
+                @if (_isSubmitting)
+                {
+                    <span class="btn__spinner" aria-hidden="true"></span>
+                    <span>Mengirim...</span>
+                }
+                else
+                {
+                    <span>Kirim</span>
+                }
+            </button>
+        </div>
+    </EditForm>
+}
+
+<ConfirmDialog Visible="_confirmVisible"
+               Title="Kirim permohonan konsultasi?"
+               Message="Jadwal ini akan diajukan kepada dosen wali Anda."
+               ConfirmText="Kirim"
+               ProcessingText="Mengirim..."
+               IsProcessing="_isSubmitting"
+               OnConfirm="SubmitAsync"
+               OnCancel="CancelConfirmation" />
+
+@code {
+    [Parameter]
+    public int JadwalId { get; set; }
+
+    private JadwalModel? _jadwal;
+    private PengajuanKonsultasiFormModel _form = new();
+    private bool _isLoading = true;
+    private bool _isSubmitting;
+    private bool _confirmVisible;
+    private string? _loadError;
+    private string? _submitError;
+
+    protected override Task OnParametersSetAsync() => LoadScheduleAsync();
+
+    private async Task LoadScheduleAsync()
+    {
+        _isLoading = true;
+        _loadError = null;
+        if (UserContext.ActiveUserType != "Mahasiswa" || UserContext.ActiveMahasiswaId is null)
+        {
+            Navigation.NavigateTo("/pilih-pengguna", replace: true);
+            _isLoading = false;
+            return;
+        }
+
+        var result = await JadwalService.GetByIdAsync(JadwalId);
+        if (result.Success)
+        {
+            _jadwal = result.Data;
+            _form = new PengajuanKonsultasiFormModel
+            {
+                JadwalKonsultasiId = JadwalId,
+                MahasiswaId = UserContext.ActiveMahasiswaId.Value,
+            };
+        }
+        else
+        {
+            _loadError = result.Message;
+        }
+
+        _isLoading = false;
+    }
+
+    private Task OpenConfirmationAsync()
+    {
+        _submitError = null;
+        _confirmVisible = true;
+        return Task.CompletedTask;
+    }
+
+    private Task CancelConfirmation()
+    {
+        _confirmVisible = false;
+        return Task.CompletedTask;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_isSubmitting)
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+        _submitError = null;
+        var result = await KonsultasiService.CreateAsync(_form);
+        _isSubmitting = false;
+        _confirmVisible = false;
+
+        if (result.Success && result.Data is not null)
+        {
+            ToastService.ShowSuccess("Permohonan terkirim", result.Message);
+            Navigation.NavigateTo($"/mhs/konsultasi/{result.Data.KonsultasiId}");
+            return;
+        }
+
+        if (result.StatusCode is 403 or 409)
+        {
+            ToastService.ShowError("Permohonan gagal", result.Message);
+            Navigation.NavigateTo("/mhs/jadwal");
+            return;
+        }
+
+        _submitError = result.Message;
+    }
+
+    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
+}

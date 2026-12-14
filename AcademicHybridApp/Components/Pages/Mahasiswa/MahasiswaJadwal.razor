@@ -1,0 +1,115 @@
+@page "/mhs/jadwal"
+@inject IUserContext UserContext
+@inject IMahasiswaService MahasiswaService
+@inject IJadwalKonsultasiService JadwalService
+@inject NavigationManager Navigation
+
+<div class="page-head">
+    <p class="eyebrow">Kampus Senja · Perwalian</p>
+    <h1 class="page-title">Pilih jadwal</h1>
+    <p class="page-subtitle">Jadwal konsultasi yang tersedia dari dosen wali Anda.</p>
+</div>
+
+@if (_isLoading)
+{
+    <section class="preview-section" aria-label="Memuat jadwal">
+        <LoadingState Count="3" />
+    </section>
+}
+else if (_errorMessage is not null)
+{
+    <section class="preview-section">
+        <ErrorState Title="Jadwal belum tersedia" Message="@_errorMessage" OnRetry="LoadAsync" />
+    </section>
+}
+else if (_jadwal.Count == 0)
+{
+    <section class="preview-section">
+        <EmptyState Title="Belum ada jadwal tersedia" Message="Coba lagi nanti atau hubungi dosen wali Anda untuk informasi jadwal baru." />
+    </section>
+}
+else
+{
+    <div class="schedule-groups">
+        @foreach (var group in _jadwal.GroupBy(item => item.Tanggal).OrderBy(group => group.Key))
+        {
+            <section class="schedule-group" aria-label="Jadwal tanggal @group.Key">
+                <div class="schedule-group__heading">
+                    <p class="eyebrow">@FormatDate(group.Key)</p>
+                    <span class="badge badge--neutral">@group.Count() jadwal</span>
+                </div>
+                <div class="schedule-list">
+                    @foreach (var jadwal in group.OrderBy(item => item.JamMulai))
+                    {
+                        <article class="card schedule-card">
+                            <div class="schedule-card__top">
+                                <p class="schedule-card__time">@jadwal.JamMulai.ToString("HH:mm")–@jadwal.JamSelesai.ToString("HH:mm") <span>WIB</span></p>
+                                <span class="method-badge @(jadwal.Metode == "Online" ? "method-badge--online" : "method-badge--onsite")">@jadwal.Metode</span>
+                            </div>
+                            <p class="schedule-card__location">
+                                <span aria-hidden="true">⌖</span>
+                                @jadwal.Lokasi
+                            </p>
+                            @if (!string.IsNullOrWhiteSpace(jadwal.Keterangan))
+                            {
+                                <p class="schedule-card__note">@jadwal.Keterangan</p>
+                            }
+                            <div class="schedule-card__footer">
+                                <span class="schedule-card__status"><span class="schedule-card__status-dot"></span>Tersedia</span>
+                                <button class="btn btn-primary btn--sm" type="button" @onclick="() => SelectSchedule(jadwal.JadwalKonsultasiId)">Pilih</button>
+                            </div>
+                        </article>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+}
+
+@code {
+    private List<JadwalModel> _jadwal = [];
+    private bool _isLoading = true;
+    private string? _errorMessage;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+        if (UserContext.ActiveUserType != "Mahasiswa" || UserContext.ActiveMahasiswaId is null)
+        {
+            Navigation.NavigateTo("/pilih-pengguna", replace: true);
+            _isLoading = false;
+            return;
+        }
+
+        var mahasiswaResult = await MahasiswaService.GetByIdAsync(UserContext.ActiveMahasiswaId.Value);
+        if (!mahasiswaResult.Success || mahasiswaResult.Data is null)
+        {
+            _errorMessage = mahasiswaResult.Message;
+            _isLoading = false;
+            return;
+        }
+
+        var result = await JadwalService.GetAvailableByDosenAsync(mahasiswaResult.Data.DosenId);
+        if (result.Success)
+        {
+            _jadwal = (result.Data ?? [])
+                .Where(item => item.DosenId == mahasiswaResult.Data.DosenId && item.StatusJadwal == "Tersedia")
+                .OrderBy(item => item.Tanggal)
+                .ThenBy(item => item.JamMulai)
+                .ToList();
+        }
+        else
+        {
+            _errorMessage = result.Message;
+        }
+
+        _isLoading = false;
+    }
+
+    private void SelectSchedule(int jadwalId) => Navigation.NavigateTo($"/mhs/ajukan/{jadwalId}");
+
+    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
+}

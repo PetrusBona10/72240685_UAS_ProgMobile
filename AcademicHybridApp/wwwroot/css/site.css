@@ -1326,6 +1326,309 @@ textarea.form-control {
     gap: 5px;
 }
 
+.student-home-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 14px;
+}
+
+.student-info-card,
+.student-next-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+    padding: 20px;
+}
+
+.student-info-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+.student-info-card__body {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.student-home__meta,
+.student-next-card__topic,
+.consultation-detail-card__description {
+    color: var(--muted);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+}
+
+.student-next-card__date {
+    color: var(--ink);
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.student-next-card__topic {
+    color: var(--teal-deep);
+    font-weight: 700;
+}
+
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--amber-soft);
+    color: #805315;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.student-status-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 9px;
+}
+
+.student-status-card {
+    display: flex;
+    min-height: 92px;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 14px;
+}
+
+.student-status-card__label {
+    color: var(--muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+}
+
+.student-status-card__value {
+    color: var(--ink);
+    font-size: 1.5rem;
+    line-height: 1;
+}
+
+.connection-placeholder {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px dashed rgba(15, 118, 110, 0.32);
+    border-radius: var(--radius-lg);
+    background: rgba(227, 241, 238, 0.58);
+}
+
+.connection-placeholder__icon {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    place-items: center;
+    border-radius: 13px;
+    background: var(--surface);
+    color: var(--teal);
+    font-size: 1.25rem;
+    font-weight: 800;
+}
+
+.connection-placeholder > div {
+    min-width: 0;
+    flex: 1;
+}
+
+.connection-placeholder strong {
+    font-size: 0.8125rem;
+}
+
+.connection-placeholder p {
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 0.6875rem;
+}
+
+.schedule-groups,
+.schedule-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.schedule-groups {
+    gap: 24px;
+}
+
+.schedule-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.schedule-group__heading,
+.schedule-card__top,
+.schedule-card__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.schedule-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
+}
+
+.schedule-card__time {
+    color: var(--ink);
+    font-size: 1.1rem;
+    font-weight: 850;
+    letter-spacing: -0.02em;
+}
+
+.schedule-card__time span {
+    color: var(--muted);
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+}
+
+.method-badge {
+    display: inline-flex;
+    padding: 5px 9px;
+    border-radius: var(--radius-pill);
+    font-size: 0.625rem;
+    font-weight: 850;
+    letter-spacing: 0.03em;
+}
+
+.method-badge--onsite {
+    background: var(--amber-soft);
+    color: #805315;
+}
+
+.method-badge--online {
+    background: var(--teal-soft);
+    color: var(--teal-deep);
+}
+
+.schedule-card__location {
+    color: var(--ink);
+    font-size: 0.8125rem;
+    font-weight: 700;
+}
+
+.schedule-card__location span {
+    margin-right: 4px;
+    color: var(--teal);
+}
+
+.schedule-card__note {
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.55;
+}
+
+.schedule-card__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--success);
+    font-size: 0.6875rem;
+    font-weight: 800;
+}
+
+.schedule-card__status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--success);
+}
+
+.request-schedule-summary,
+.request-form,
+.consultation-detail-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px;
+}
+
+.request-form {
+    margin-top: 14px;
+}
+
+.request-form__textarea {
+    min-height: 150px;
+    resize: vertical;
+}
+
+.request-form__meta {
+    display: flex;
+    min-height: 18px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 0.6875rem;
+}
+
+.request-form__meta .validation-message {
+    margin-top: 0;
+}
+
+.request-form__actions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 4px;
+}
+
+.consultation-detail-card__description {
+    white-space: pre-wrap;
+}
+
+.consultation-detail-card__note {
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--surface-muted);
+    color: var(--ink);
+    font-size: 0.8125rem;
+    line-height: 1.55;
+}
+
+@media (max-width: 620px) {
+    .student-home-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .student-status-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .connection-placeholder {
+        align-items: flex-start;
+    }
+
+    .connection-placeholder .badge {
+        display: none;
+    }
+}
+
+@media (max-width: 380px) {
+    .student-status-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .schedule-card__top,
+    .schedule-card__footer {
+        align-items: flex-start;
+    }
+}
+
 @media (max-width: 480px) {
     .app-header__inner {
         gap: 8px;

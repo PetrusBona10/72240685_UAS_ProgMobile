@@ -6,6 +6,8 @@ namespace AcademicHybridApp.Models
 
         public string Message { get; set; } = string.Empty;
 
+        public int? StatusCode { get; set; }
+
         public static ServiceResult Ok(string message = "Berhasil.")
         {
             return new ServiceResult
@@ -15,12 +17,13 @@ namespace AcademicHybridApp.Models
             };
         }
 
-        public static ServiceResult Fail(string message)
+        public static ServiceResult Fail(string message, int? statusCode = null)
         {
             return new ServiceResult
             {
                 Success = false,
                 Message = message,
+                StatusCode = statusCode,
             };
         }
     }
@@ -34,6 +37,8 @@ namespace AcademicHybridApp.Models
         public T? Data { get; set; }
 
         public int TotalCount { get; set; }
+
+        public int? StatusCode { get; set; }
 
         public static ServiceResult<T> Ok(T data, string message = "Berhasil.")
         {
@@ -51,6 +56,7 @@ namespace AcademicHybridApp.Models
             {
                 Success = false,
                 Message = message,
+                StatusCode = statusCode,
             };
         }
     }
