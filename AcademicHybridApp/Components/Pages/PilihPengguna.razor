@@ -1,0 +1,170 @@
+@page "/pilih-pengguna"
+@inject IUserContext UserContext
+@inject IDosenService DosenService
+@inject IMahasiswaService MahasiswaService
+@inject NavigationManager Navigation
+
+<section class="user-picker-page">
+    <div class="page-head">
+        <p class="eyebrow">Kampus Senja · Sesi perangkat</p>
+        <h1 class="page-title">Pilih pengguna</h1>
+        <p class="page-subtitle">Pilih peran dan identitas yang akan digunakan pada perangkat ini.</p>
+    </div>
+
+    <div class="role-cards" aria-label="Pilih peran pengguna">
+        <button class="role-card @(SelectedRole == "Petugas" ? "role-card--selected" : null)" type="button" @onclick="SelectPetugasAsync">
+            <span class="role-card__icon" aria-hidden="true">PA</span>
+            <span class="role-card__body">
+                <strong>Petugas Akademik</strong>
+                <span>Kelola data dosen dan mahasiswa.</span>
+            </span>
+            <span class="role-card__arrow" aria-hidden="true">›</span>
+        </button>
+        <button class="role-card @(SelectedRole == "Dosen" ? "role-card--selected" : null)" type="button" @onclick="SelectDosenAsync">
+            <span class="role-card__icon role-card__icon--amber" aria-hidden="true">DS</span>
+            <span class="role-card__body">
+                <strong>Dosen</strong>
+                <span>Pilih identitas dosen dari data akademik.</span>
+            </span>
+            <span class="role-card__arrow" aria-hidden="true">›</span>
+        </button>
+        <button class="role-card @(SelectedRole == "Mahasiswa" ? "role-card--selected" : null)" type="button" @onclick="SelectMahasiswaAsync">
+            <span class="role-card__icon role-card__icon--plum" aria-hidden="true">MH</span>
+            <span class="role-card__body">
+                <strong>Mahasiswa</strong>
+                <span>Pilih identitas mahasiswa dari data akademik.</span>
+            </span>
+            <span class="role-card__arrow" aria-hidden="true">›</span>
+        </button>
+    </div>
+
+    @if (IsLoading)
+    {
+        <section class="user-picker-results"><LoadingState Count="2" /></section>
+    }
+    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <section class="user-picker-results">
+            <ErrorState Title="Daftar pengguna belum tersedia" Message="@ErrorMessage" OnRetry="RetryAsync" />
+        </section>
+    }
+    else if (SelectedRole == "Dosen")
+    {
+        <section class="user-picker-results">
+            <div class="section-heading">
+                <h2 class="section-title">Pilih dosen</h2>
+                <span class="badge badge--neutral">@Dosen.Count data</span>
+            </div>
+            @if (Dosen.Count == 0)
+            {
+                <EmptyState Title="Belum ada dosen" Message="Data dosen belum tersedia dari API." />
+            }
+            else
+            {
+                <div class="identity-list">
+                    @foreach (var dosen in Dosen)
+                    {
+                        <button class="identity-card" type="button" @onclick="() => ActivateDosen(dosen.DosenId)">
+                            <InitialsAvatar Name="@dosen.NamaDosen" />
+                            <span class="identity-card__body">
+                                <strong>@dosen.NamaDosen</strong>
+                                <span>@dosen.Prodi · NIDN @dosen.Nidn</span>
+                            </span>
+                            <span class="role-card__arrow" aria-hidden="true">›</span>
+                        </button>
+                    }
+                </div>
+            }
+        </section>
+    }
+    else if (SelectedRole == "Mahasiswa")
+    {
+        <section class="user-picker-results">
+            <div class="section-heading">
+                <h2 class="section-title">Pilih mahasiswa</h2>
+                <span class="badge badge--neutral">@Mahasiswa.Count data</span>
+            </div>
+            @if (Mahasiswa.Count == 0)
+            {
+                <EmptyState Title="Belum ada mahasiswa" Message="Data mahasiswa belum tersedia dari API." />
+            }
+            else
+            {
+                <div class="identity-list">
+                    @foreach (var mahasiswa in Mahasiswa)
+                    {
+                        <button class="identity-card" type="button" @onclick="() => ActivateMahasiswa(mahasiswa.MahasiswaId)">
+                            <InitialsAvatar Name="@mahasiswa.NamaMahasiswa" />
+                            <span class="identity-card__body">
+                                <strong>@mahasiswa.NamaMahasiswa</strong>
+                                <span>NIM @mahasiswa.Nim · Wali: @mahasiswa.NamaDosenWali</span>
+                            </span>
+                            <span class="role-card__arrow" aria-hidden="true">›</span>
+                        </button>
+                    }
+                </div>
+            }
+        </section>
+    }
+</section>
+
+@code {
+    private string? SelectedRole { get; set; }
+    private bool IsLoading { get; set; }
+    private string? ErrorMessage { get; set; }
+    private List<DosenModel> Dosen { get; set; } = [];
+    private List<MahasiswaModel> Mahasiswa { get; set; } = [];
+
+    private Task SelectPetugasAsync()
+    {
+        UserContext.SetActiveUser("Petugas");
+        Navigation.NavigateTo("/");
+        return Task.CompletedTask;
+    }
+
+    private async Task SelectDosenAsync()
+    {
+        SelectedRole = "Dosen";
+        await LoadDosenAsync();
+    }
+
+    private async Task SelectMahasiswaAsync()
+    {
+        SelectedRole = "Mahasiswa";
+        await LoadMahasiswaAsync();
+    }
+
+    private async Task LoadDosenAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+        var result = await DosenService.GetAllAsync();
+        Dosen = result.Data ?? [];
+        ErrorMessage = result.Success ? null : result.Message;
+        IsLoading = false;
+    }
+
+    private async Task LoadMahasiswaAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+        var result = await MahasiswaService.GetAllAsync();
+        Mahasiswa = result.Data ?? [];
+        ErrorMessage = result.Success ? null : result.Message;
+        IsLoading = false;
+    }
+
+    private Task RetryAsync() => SelectedRole == "Dosen" ? LoadDosenAsync() : LoadMahasiswaAsync();
+
+    private void ActivateDosen(int dosenId)
+    {
+        UserContext.SetActiveUser("Dosen", dosenId: dosenId);
+        Navigation.NavigateTo("/dsn");
+    }
+
+    private void ActivateMahasiswa(int mahasiswaId)
+    {
+        UserContext.SetActiveUser("Mahasiswa", mahasiswaId: mahasiswaId);
+        Navigation.NavigateTo("/mhs");
+    }
+}

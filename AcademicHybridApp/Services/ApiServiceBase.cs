@@ -65,6 +65,22 @@ namespace AcademicHybridApp.Services
                 _ => Task.FromResult(ServiceResult.Ok(successMessage)));
         }
 
+        protected Task<ServiceResult<TResponse>> UpdateItemAsync<TRequest, TResponse>(
+            string path,
+            TRequest body,
+            string successMessage)
+        {
+            return ExecuteAsync(
+                () => _httpClient.PutAsJsonAsync(path, body),
+                async response =>
+                {
+                    var data = await response.Content.ReadFromJsonAsync<TResponse>();
+                    return data is null
+                        ? ServiceResult<TResponse>.Fail(ServiceMessages.InvalidResponse)
+                        : ServiceResult<TResponse>.Ok(data, successMessage);
+                });
+        }
+
         protected Task<ServiceResult> DeleteItemAsync(string path, string successMessage)
         {
             return ExecuteAsync(

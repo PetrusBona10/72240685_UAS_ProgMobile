@@ -1,31 +1,65 @@
-﻿<nav class="bottom-nav" aria-label="Navigasi utama">
-    <div class="bottom-nav__inner">
-        <NavLink class="bottom-nav__link" href="" Match="NavLinkMatch.All">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M4 10.5 12 4l8 6.5" />
-                <path d="M6 9.5V20h12V9.5" />
-                <path d="M10 20v-5.5h4V20" />
-            </svg>
-            <span class="bottom-nav__label">Beranda</span>
-        </NavLink>
+@inject IUserContext UserContext
 
-        <NavLink class="bottom-nav__link" href="dosen">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 3 2.5 7.5 12 12l9.5-4.5L12 3Z" />
-                <path d="M6.5 10v4.5c0 1.8 2.5 3.5 5.5 3.5s5.5-1.7 5.5-3.5V10" />
-                <path d="M21.5 7.5v5" />
-            </svg>
-            <span class="bottom-nav__label">Dosen</span>
-        </NavLink>
-
-        <NavLink class="bottom-nav__link" href="mahasiswa">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="9" cy="8" r="3.2" />
-                <path d="M3.5 20c0-3 2.5-5.2 5.5-5.2s5.5 2.2 5.5 5.2" />
-                <path d="M16 5.3a3.2 3.2 0 0 1 0 5.4" />
-                <path d="M17.5 14.9c2.1.7 3.5 2.5 3.5 5.1" />
-            </svg>
-            <span class="bottom-nav__label">Mahasiswa</span>
-        </NavLink>
+<nav class="bottom-nav" aria-label="Navigasi utama">
+    <div class="bottom-nav__inner @(Items.Count == 4 ? "bottom-nav__inner--four" : null)">
+        @foreach (var item in Items)
+        {
+            <NavLink class="bottom-nav__link" href="@item.Href" Match="@(item.Href == "/" || item.Href == "/mhs" || item.Href == "/dsn" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    @if (item.Icon == "home")
+                    {
+                        <path d="M4 10.5 12 4l8 6.5" />
+                        <path d="M6 9.5V20h12V9.5M10 20v-5.5h4V20" />
+                    }
+                    else if (item.Icon == "people")
+                    {
+                        <circle cx="9" cy="8" r="3.2" />
+                        <path d="M3.5 20c0-3 2.5-5.2 5.5-5.2s5.5 2.2 5.5 5.2M16 5.3a3.2 3.2 0 0 1 0 5.4M17.5 14.9c2.1.7 3.5 2.5 3.5 5.1" />
+                    }
+                    else if (item.Icon == "calendar")
+                    {
+                        <rect x="3.5" y="5" width="17" height="15" rx="2" />
+                        <path d="M7.5 3.5v3M16.5 3.5v3M3.5 9h17M8 13h3M8 16h5" />
+                    }
+                    else if (item.Icon == "message")
+                    {
+                        <path d="M4 5.5h16v11H9l-5 3v-14Z" />
+                        <path d="M8 10h8M8 13.5h5" />
+                    }
+                    else
+                    {
+                        <path d="M4 12a8 8 0 0 1 14-5l2 2M20 5v4h-4M20 12a8 8 0 0 1-14 5l-2-2M4 19v-4h4" />
+                    }
+                </svg>
+                <span class="bottom-nav__label">@item.Label</span>
+            </NavLink>
+        }
     </div>
 </nav>
+
+@code {
+    private IReadOnlyList<NavItem> Items => UserContext.ActiveUserType switch
+    {
+        "Mahasiswa" =>
+        [
+            new("/mhs", "Beranda", "home"),
+            new("/mhs/jadwal", "Jadwal", "calendar"),
+            new("/mhs/konsultasi", "Konsultasi", "message"),
+            new("/mhs/sinkron", "Sinkron", "sync"),
+        ],
+        "Dosen" =>
+        [
+            new("/dsn", "Beranda", "home"),
+            new("/dsn/jadwal", "Jadwal Saya", "calendar"),
+            new("/dsn/permohonan", "Permohonan", "message"),
+        ],
+        _ =>
+        [
+            new("/", "Beranda", "home"),
+            new("/dosen", "Dosen", "people"),
+            new("/mahasiswa", "Mahasiswa", "people"),
+        ],
+    };
+
+    private sealed record NavItem(string Href, string Label, string Icon);
+}

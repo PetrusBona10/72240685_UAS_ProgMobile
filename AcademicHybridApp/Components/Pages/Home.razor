@@ -3,6 +3,8 @@
 @using AcademicHybridApp.Services
 @inject IDosenService DosenService
 @inject IMahasiswaService MahasiswaService
+@inject IUserContext UserContext
+@inject NavigationManager Navigation
 
 <div class="page-head">
     <p class="eyebrow">@TanggalHariIni</p>
@@ -145,6 +147,18 @@ else
 
     protected override Task OnInitializedAsync()
     {
+        if (UserContext.ActiveUserType == "Dosen")
+        {
+            Navigation.NavigateTo("/dsn", replace: true);
+            return Task.CompletedTask;
+        }
+
+        if (UserContext.ActiveUserType == "Mahasiswa")
+        {
+            Navigation.NavigateTo("/mhs", replace: true);
+            return Task.CompletedTask;
+        }
+
         return LoadAsync();
     }
 

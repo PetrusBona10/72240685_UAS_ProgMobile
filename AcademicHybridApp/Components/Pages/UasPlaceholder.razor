@@ -1,0 +1,39 @@
+@page "/mhs"
+@page "/mhs/jadwal"
+@page "/mhs/konsultasi"
+@page "/mhs/sinkron"
+@page "/dsn"
+@page "/dsn/jadwal"
+@page "/dsn/permohonan"
+@inject NavigationManager Navigation
+
+<div class="page-head">
+    <p class="eyebrow">Kampus Senja · @RoleLabel</p>
+    <h1 class="page-title">@Title</h1>
+    <p class="page-subtitle">Fondasi halaman UAS siap. Fitur untuk halaman ini akan disambungkan pada langkah berikutnya.</p>
+</div>
+
+<section class="card uas-placeholder">
+    <span class="role-card__icon" aria-hidden="true">@RoleInitials</span>
+    <div>
+        <h2 class="section-title">Ruang kerja @RoleLabel</h2>
+        <p class="page-subtitle">Navigasi dan konteks pengguna sudah aktif untuk rute ini.</p>
+    </div>
+</section>
+
+@code {
+    private string Path => new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/');
+    private bool IsDosen => Path.StartsWith("/dsn", StringComparison.OrdinalIgnoreCase);
+    private string RoleLabel => IsDosen ? "Dosen" : "Mahasiswa";
+    private string RoleInitials => IsDosen ? "DS" : "MH";
+
+    private string Title => Path switch
+    {
+        "/dsn/jadwal" => "Jadwal Saya",
+        "/dsn/permohonan" => "Permohonan Konsultasi",
+        "/mhs/jadwal" => "Pilih Jadwal",
+        "/mhs/konsultasi" => "Konsultasi Saya",
+        "/mhs/sinkron" => "Sinkronisasi",
+        _ => "Beranda",
+    };
+}

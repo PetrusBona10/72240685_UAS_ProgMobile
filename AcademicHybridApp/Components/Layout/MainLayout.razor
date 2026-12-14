@@ -1,4 +1,7 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject IUserContext UserContext
+@inject NavigationManager Navigation
 
 <div class="app-shell">
     <header class="app-header">
@@ -17,6 +20,16 @@
                     <span class="app-brand__subtitle">Universitas</span>
                 </div>
             </div>
+            @if (!string.IsNullOrWhiteSpace(UserContext.ActiveUserType))
+            {
+                <div class="active-user">
+                    <span class="active-user__chip">
+                        <span class="active-user__dot" aria-hidden="true"></span>
+                        @ActiveUserLabel
+                    </span>
+                    <a class="active-user__change" href="/pilih-pengguna">Ganti</a>
+                </div>
+            }
         </div>
     </header>
 
@@ -26,6 +39,48 @@
         </div>
     </main>
 
-    <NavMenu />
+    @if (!IsUserPicker)
+    {
+        <NavMenu />
+    }
     <ToastHost />
 </div>
+
+@code {
+    private bool IsUserPicker => new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/').EndsWith("/pilih-pengguna", StringComparison.OrdinalIgnoreCase);
+
+    private string ActiveUserLabel => UserContext.ActiveUserType switch
+    {
+        "Dosen" => $"Dosen · #{UserContext.ActiveDosenId}",
+        "Mahasiswa" => $"Mahasiswa · #{UserContext.ActiveMahasiswaId}",
+        _ => "Petugas Akademik",
+    };
+
+    protected override void OnInitialized()
+    {
+        UserContext.Changed += OnUserContextChanged;
+        RedirectIfNoActiveUser();
+    }
+
+    private void OnUserContextChanged(object? sender, EventArgs eventArgs)
+    {
+        _ = InvokeAsync(() =>
+        {
+            RedirectIfNoActiveUser();
+            StateHasChanged();
+        });
+    }
+
+    private void RedirectIfNoActiveUser()
+    {
+        if (string.IsNullOrWhiteSpace(UserContext.ActiveUserType) && !IsUserPicker)
+        {
+            Navigation.NavigateTo("/pilih-pengguna", replace: true);
+        }
+    }
+
+    public void Dispose()
+    {
+        UserContext.Changed -= OnUserContextChanged;
+    }
+}

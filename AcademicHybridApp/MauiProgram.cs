@@ -14,6 +14,7 @@ public static class MauiProgram
 
 		builder.Services.AddMauiBlazorWebView();
 		builder.Services.AddScoped<ToastService>();
+		builder.Services.AddSingleton<IUserContext, UserContext>();
 
 		builder.Services.AddHttpClient<IDosenService, DosenService>(client =>
 		{
@@ -22,6 +23,18 @@ public static class MauiProgram
 		});
 
 		builder.Services.AddHttpClient<IMahasiswaService, MahasiswaService>(client =>
+		{
+			client.BaseAddress = new Uri(ApiConfig.BaseAddress);
+			client.Timeout = TimeSpan.FromSeconds(10);
+		});
+
+		builder.Services.AddHttpClient<IJadwalKonsultasiService, JadwalKonsultasiService>(client =>
+		{
+			client.BaseAddress = new Uri(ApiConfig.BaseAddress);
+			client.Timeout = TimeSpan.FromSeconds(10);
+		});
+
+		builder.Services.AddHttpClient<IKonsultasiService, KonsultasiService>(client =>
 		{
 			client.BaseAddress = new Uri(ApiConfig.BaseAddress);
 			client.Timeout = TimeSpan.FromSeconds(10);
