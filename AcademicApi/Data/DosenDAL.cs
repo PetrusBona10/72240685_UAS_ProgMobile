@@ -61,5 +61,11 @@ namespace AcademicApi.Data
             return await _context.Mahasiswa
                 .AnyAsync(m => m.DosenId == dosenId);
         }
+
+        public async Task<bool> HasJadwalAsync(int dosenId)
+        {
+            return await _context.JadwalKonsultasi
+                .AnyAsync(j => j.DosenId == dosenId);
+        }
     }
 }

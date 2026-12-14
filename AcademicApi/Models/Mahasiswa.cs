@@ -21,5 +21,7 @@ namespace AcademicApi.Models
         public int DosenId { get; set; }
 
         public Dosen Dosen { get; set; } = null!;
+
+        public ICollection<Konsultasi> Konsultasi { get; set; } = new List<Konsultasi>();
     }
 }

@@ -1,4 +1,5 @@
 using AcademicApi.Data;
+using AcademicApi.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.EntityFrameworkCore;
@@ -50,6 +51,8 @@ builder.Services.AddDbContext<AcademicDbContext>(options =>
 
 builder.Services.AddScoped<IDosenDAL, DosenDAL>();
 builder.Services.AddScoped<IMahasiswaDAL, MahasiswaDAL>();
+builder.Services.AddScoped<DosenService>();
+builder.Services.AddScoped<MahasiswaService>();
 
 builder.Services.AddCors(options =>
 {

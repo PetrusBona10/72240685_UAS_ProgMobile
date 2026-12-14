@@ -24,5 +24,7 @@ namespace AcademicApi.Data
         Task UpdateAsync(Mahasiswa mahasiswa);
 
         Task DeleteAsync(int id);
+
+        Task<bool> HasKonsultasiAsync(int mahasiswaId);
     }
 }

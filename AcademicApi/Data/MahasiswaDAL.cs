@@ -110,5 +110,11 @@ namespace AcademicApi.Data
             _context.Mahasiswa.Remove(mahasiswa);
             await _context.SaveChangesAsync();
         }
+
+        public async Task<bool> HasKonsultasiAsync(int mahasiswaId)
+        {
+            return await _context.Konsultasi
+                .AnyAsync(k => k.MahasiswaId == mahasiswaId);
+        }
     }
 }

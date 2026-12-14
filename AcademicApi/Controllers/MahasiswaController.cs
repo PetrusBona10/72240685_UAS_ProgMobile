@@ -1,6 +1,7 @@
 using AcademicApi.Data;
 using AcademicApi.DTOs;
 using AcademicApi.Models;
+using AcademicApi.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AcademicApi.Controllers
@@ -10,10 +11,17 @@ namespace AcademicApi.Controllers
     public class MahasiswaController : ControllerBase
     {
         private readonly IMahasiswaDAL _mahasiswaDal;
+        private readonly MahasiswaService _mahasiswaService;
 
         public MahasiswaController(IMahasiswaDAL mahasiswaDal)
+            : this(mahasiswaDal, new MahasiswaService(mahasiswaDal))
+        {
+        }
+
+        public MahasiswaController(IMahasiswaDAL mahasiswaDal, MahasiswaService mahasiswaService)
         {
             _mahasiswaDal = mahasiswaDal;
+            _mahasiswaService = mahasiswaService;
         }
 
         [HttpGet]
@@ -167,6 +175,11 @@ namespace AcademicApi.Controllers
             if (mahasiswa is null)
             {
                 return NotFound(new { message = "Mahasiswa tidak ditemukan." });
+            }
+
+            if (await _mahasiswaService.HasDeletionBlockersAsync(id))
+            {
+                return Conflict(new { message = "Mahasiswa tidak dapat dihapus karena masih memiliki riwayat konsultasi." });
             }
 
             await _mahasiswaDal.DeleteAsync(id);

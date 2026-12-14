@@ -19,5 +19,7 @@ namespace AcademicApi.Models
         public string Prodi { get; set; } = string.Empty;
 
         public ICollection<Mahasiswa> Mahasiswa { get; set; } = new List<Mahasiswa>();
+
+        public ICollection<JadwalKonsultasi> JadwalKonsultasi { get; set; } = new List<JadwalKonsultasi>();
     }
 }

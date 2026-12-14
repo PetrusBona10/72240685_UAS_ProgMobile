@@ -17,5 +17,7 @@ namespace AcademicApi.Data
         Task DeleteAsync(int id);
 
         Task<bool> HasMahasiswaAsync(int dosenId);
+
+        Task<bool> HasJadwalAsync(int dosenId);
     }
 }
