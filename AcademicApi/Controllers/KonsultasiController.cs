@@ -1,0 +1,77 @@
+using AcademicApi.DTOs;
+using AcademicApi.Services;
+using Microsoft.AspNetCore.Mvc;
+
+namespace AcademicApi.Controllers;
+
+[ApiController]
+[Route("api/konsultasi")]
+public class KonsultasiController : ControllerBase
+{
+    private readonly IKonsultasiService _konsultasiService;
+
+    public KonsultasiController(IKonsultasiService konsultasiService)
+    {
+        _konsultasiService = konsultasiService;
+    }
+
+    [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(KonsultasiDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetByIdAsync(int id)
+    {
+        var result = await _konsultasiService.GetByIdAsync(id);
+        return result.Success ? Ok(result.Data) : Error(result.StatusCode, result.Message!);
+    }
+
+    [HttpGet("/api/mahasiswa/{mahasiswaId:int}/konsultasi")]
+    [ProducesResponseType(typeof(IEnumerable<KonsultasiDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetByMahasiswaAsync(int mahasiswaId)
+    {
+        var result = await _konsultasiService.GetByMahasiswaAsync(mahasiswaId);
+        return result.Success ? Ok(result.Data) : Error(result.StatusCode, result.Message!);
+    }
+
+    [HttpGet("/api/dosen/{dosenId:int}/konsultasi")]
+    [ProducesResponseType(typeof(IEnumerable<KonsultasiDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetByDosenAsync(int dosenId)
+    {
+        var result = await _konsultasiService.GetByDosenAsync(dosenId);
+        return result.Success ? Ok(result.Data) : Error(result.StatusCode, result.Message!);
+    }
+
+    [HttpPost]
+    [ProducesResponseType(typeof(KonsultasiDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateAsync(KonsultasiCreateDto dto)
+    {
+        var result = await _konsultasiService.CreateAsync(dto);
+        if (!result.Success)
+        {
+            return Error(result.StatusCode, result.Message!);
+        }
+
+        return Created($"/api/konsultasi/{result.Data!.KonsultasiId}", result.Data);
+    }
+
+    [HttpPut("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateAsync(int id, KonsultasiUpdateDto dto)
+    {
+        var result = await _konsultasiService.UpdateAsync(id, dto);
+        return result.Success ? NoContent() : Error(result.StatusCode, result.Message!);
+    }
+
+    private IActionResult Error(int statusCode, string message)
+    {
+        return StatusCode(statusCode, new { message });
+    }
+}

@@ -3,6 +3,7 @@ using AcademicApi.DTOs;
 using AcademicApi.Models;
 using AcademicApi.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AcademicApi.Controllers
 {
@@ -18,6 +19,7 @@ namespace AcademicApi.Controllers
         {
         }
 
+        [ActivatorUtilitiesConstructor]
         public DosenController(IDosenDAL dosenDal, DosenService dosenService)
         {
             _dosenDal = dosenDal;

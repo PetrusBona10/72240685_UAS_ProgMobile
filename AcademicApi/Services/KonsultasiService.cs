@@ -1,0 +1,147 @@
+using AcademicApi.Constants;
+using AcademicApi.Data;
+using AcademicApi.DTOs;
+using AcademicApi.Models;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+
+namespace AcademicApi.Services;
+
+public class KonsultasiService : IKonsultasiService
+{
+    private const string DuplicateStudentMessage = "Mahasiswa sudah pernah mengajukan konsultasi pada jadwal ini.";
+    private const string ScheduleTakenMessage = "Jadwal sudah dipilih mahasiswa lain.";
+
+    private readonly IKonsultasiDAL _konsultasiDal;
+
+    public KonsultasiService(IKonsultasiDAL konsultasiDal)
+    {
+        _konsultasiDal = konsultasiDal;
+    }
+
+    public async Task<KonsultasiServiceResult<KonsultasiDto>> GetByIdAsync(int id)
+    {
+        var konsultasi = await _konsultasiDal.GetByIdAsync(id);
+        return konsultasi is null
+            ? KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status404NotFound, "Konsultasi tidak ditemukan.")
+            : KonsultasiServiceResult<KonsultasiDto>.Ok(konsultasi);
+    }
+
+    public async Task<KonsultasiServiceResult<List<KonsultasiDto>>> GetByMahasiswaAsync(int mahasiswaId)
+    {
+        if (!await _konsultasiDal.MahasiswaExistsAsync(mahasiswaId))
+        {
+            return KonsultasiServiceResult<List<KonsultasiDto>>.Fail(StatusCodes.Status404NotFound, "Mahasiswa tidak ditemukan.");
+        }
+
+        var konsultasi = await _konsultasiDal.GetByMahasiswaAsync(mahasiswaId);
+        return KonsultasiServiceResult<List<KonsultasiDto>>.Ok(konsultasi);
+    }
+
+    public async Task<KonsultasiServiceResult<List<KonsultasiDto>>> GetByDosenAsync(int dosenId)
+    {
+        if (!await _konsultasiDal.DosenExistsAsync(dosenId))
+        {
+            return KonsultasiServiceResult<List<KonsultasiDto>>.Fail(StatusCodes.Status404NotFound, "Dosen tidak ditemukan.");
+        }
+
+        var konsultasi = await _konsultasiDal.GetByDosenAsync(dosenId);
+        return KonsultasiServiceResult<List<KonsultasiDto>>.Ok(konsultasi);
+    }
+
+    public async Task<KonsultasiServiceResult<KonsultasiDto>> CreateAsync(KonsultasiCreateDto dto)
+    {
+        var mahasiswa = await _konsultasiDal.GetMahasiswaAsync(dto.MahasiswaId);
+        if (mahasiswa is null)
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status404NotFound, "Mahasiswa tidak ditemukan.");
+        }
+
+        var jadwal = await _konsultasiDal.GetJadwalAsync(dto.JadwalKonsultasiId);
+        if (jadwal is null)
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status404NotFound, "Jadwal konsultasi tidak ditemukan.");
+        }
+
+        if (jadwal.DosenId != mahasiswa.DosenId)
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status403Forbidden, "Jadwal konsultasi hanya dapat dipilih dari dosen wali mahasiswa.");
+        }
+
+        var now = AppTime.Now;
+        var today = DateOnly.FromDateTime(now);
+        var currentTime = TimeOnly.FromDateTime(now);
+        if (jadwal.Tanggal < today || (jadwal.Tanggal == today && jadwal.JamMulai < currentTime))
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status400BadRequest, "Jadwal konsultasi sudah lewat menurut waktu WIB.");
+        }
+
+        if (await _konsultasiDal.HasStudentRequestedScheduleAsync(dto.MahasiswaId, dto.JadwalKonsultasiId))
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status409Conflict, DuplicateStudentMessage);
+        }
+
+        if (await _konsultasiDal.HasActiveOtherConsultationAsync(dto.MahasiswaId, dto.JadwalKonsultasiId))
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status409Conflict, ScheduleTakenMessage);
+        }
+
+        if (jadwal.StatusJadwal != StatusJadwal.Tersedia)
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status409Conflict, "Jadwal konsultasi tidak tersedia.");
+        }
+
+        var konsultasi = new Konsultasi
+        {
+            JadwalKonsultasiId = dto.JadwalKonsultasiId,
+            MahasiswaId = dto.MahasiswaId,
+            Topik = dto.Topik.Trim(),
+            Deskripsi = dto.Deskripsi.Trim(),
+            TanggalPengajuan = now,
+            StatusKonsultasi = StatusKonsultasi.Diajukan,
+        };
+
+        try
+        {
+            await _konsultasiDal.AddWithScheduleReservationAsync(konsultasi, jadwal);
+        }
+        catch (DbUpdateException)
+        {
+            var duplicateStudentRequest = await _konsultasiDal.HasStudentRequestedScheduleAsync(
+                dto.MahasiswaId,
+                dto.JadwalKonsultasiId);
+
+            var message = duplicateStudentRequest ? DuplicateStudentMessage : ScheduleTakenMessage;
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status409Conflict, message);
+        }
+
+        var created = await _konsultasiDal.GetByIdAsync(konsultasi.KonsultasiId);
+        return created is null
+            ? KonsultasiServiceResult<KonsultasiDto>.Fail(StatusCodes.Status500InternalServerError, "Konsultasi tidak dapat dibaca setelah disimpan.")
+            : KonsultasiServiceResult<KonsultasiDto>.Ok(created, StatusCodes.Status201Created);
+    }
+
+    public async Task<KonsultasiServiceResult<bool>> UpdateAsync(int id, KonsultasiUpdateDto dto)
+    {
+        var konsultasi = await _konsultasiDal.GetEntityByIdAsync(id);
+        if (konsultasi is null)
+        {
+            return KonsultasiServiceResult<bool>.Fail(StatusCodes.Status404NotFound, "Konsultasi tidak ditemukan.");
+        }
+
+        if (konsultasi.StatusKonsultasi != StatusKonsultasi.Diajukan)
+        {
+            return KonsultasiServiceResult<bool>.Fail(StatusCodes.Status409Conflict, "Konsultasi hanya dapat diubah saat berstatus Diajukan.");
+        }
+
+        if (dto.MahasiswaId != konsultasi.MahasiswaId)
+        {
+            return KonsultasiServiceResult<bool>.Fail(StatusCodes.Status400BadRequest, "Mahasiswa pada konsultasi tidak dapat diubah.");
+        }
+
+        konsultasi.Topik = dto.Topik.Trim();
+        konsultasi.Deskripsi = dto.Deskripsi.Trim();
+        await _konsultasiDal.UpdateAsync(konsultasi);
+        return KonsultasiServiceResult<bool>.Ok(true, StatusCodes.Status204NoContent);
+    }
+}
