@@ -25,8 +25,8 @@ else if (_loadError is not null)
 else if (_consultation is not null)
 {
     <JadwalInfoCard Title="@_consultation.Topik" Tanggal="_consultation.Tanggal" JamMulai="_consultation.JamMulai"
-                    JamSelesai="_consultation.JamSelesai" Metode="_consultation.Metode" Lokasi="_consultation.Lokasi"
-                    Keterangan="@($"Dosen wali: {_consultation.NamaDosen}")" Status="_consultation.StatusKonsultasi" />
+                    JamSelesai="_consultation.JamSelesai" Metode="@_consultation.Metode" Lokasi="@_consultation.Lokasi"
+                    Keterangan="@($"Dosen wali: {_consultation.NamaDosen}")" Status="@_consultation.StatusKonsultasi" />
 
     @if (CanCheckIn)
     {

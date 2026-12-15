@@ -39,7 +39,7 @@ else
     @if (_jadwal is not null)
     {
         <JadwalInfoCard Tanggal="_jadwal.Tanggal" JamMulai="_jadwal.JamMulai" JamSelesai="_jadwal.JamSelesai"
-                        Metode="_jadwal.Metode" Lokasi="_jadwal.Lokasi" Keterangan="_jadwal.Keterangan" />
+                        Metode="@_jadwal.Metode" Lokasi="@_jadwal.Lokasi" Keterangan="@_jadwal.Keterangan" />
     }
     else
     {
