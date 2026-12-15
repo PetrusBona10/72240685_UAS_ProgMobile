@@ -178,7 +178,19 @@ public class JadwalKonsultasiService : IJadwalKonsultasiService
 
     private static JadwalKonsultasiDto ToDto(JadwalKonsultasi jadwal)
     {
-        var statusKonsultasi = jadwal.Konsultasi?.StatusKonsultasi;
+        var konsultasiTerpilih = jadwal.Konsultasi
+            .Where(item => item.StatusKonsultasi == StatusKonsultasi.Diajukan
+                || item.StatusKonsultasi == StatusKonsultasi.Disetujui
+                || item.StatusKonsultasi == StatusKonsultasi.Selesai)
+            .OrderByDescending(item => item.TanggalPengajuan)
+            .ThenByDescending(item => item.KonsultasiId)
+            .FirstOrDefault()
+            ?? jadwal.Konsultasi
+                .OrderByDescending(item => item.TanggalPengajuan)
+                .ThenByDescending(item => item.KonsultasiId)
+                .FirstOrDefault();
+
+        var statusKonsultasi = konsultasiTerpilih?.StatusKonsultasi;
         var sudahDipilih = statusKonsultasi == StatusKonsultasi.Diajukan
             || statusKonsultasi == StatusKonsultasi.Disetujui
             || statusKonsultasi == StatusKonsultasi.Selesai;

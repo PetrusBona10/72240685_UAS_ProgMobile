@@ -50,8 +50,8 @@ namespace AcademicApi.Data
 
             modelBuilder.Entity<Konsultasi>()
                 .HasOne(k => k.JadwalKonsultasi)
-                .WithOne(j => j.Konsultasi)
-                .HasForeignKey<Konsultasi>(k => k.JadwalKonsultasiId)
+                .WithMany(j => j.Konsultasi)
+                .HasForeignKey(k => k.JadwalKonsultasiId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Konsultasi>()

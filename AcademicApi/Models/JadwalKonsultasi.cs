@@ -29,5 +29,5 @@ public class JadwalKonsultasi
 
     public Dosen Dosen { get; set; } = null!;
 
-    public Konsultasi? Konsultasi { get; set; }
+    public ICollection<Konsultasi> Konsultasi { get; set; } = new List<Konsultasi>();
 }

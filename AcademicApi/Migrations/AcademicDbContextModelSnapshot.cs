@@ -208,8 +208,8 @@ namespace AcademicApi.Migrations
             modelBuilder.Entity("AcademicApi.Models.Konsultasi", b =>
                 {
                     b.HasOne("AcademicApi.Models.JadwalKonsultasi", "JadwalKonsultasi")
-                        .WithOne("Konsultasi")
-                        .HasForeignKey("AcademicApi.Models.Konsultasi", "JadwalKonsultasiId")
+                        .WithMany("Konsultasi")
+                        .HasForeignKey("JadwalKonsultasiId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
