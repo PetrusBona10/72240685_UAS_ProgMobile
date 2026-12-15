@@ -9,6 +9,7 @@ namespace AcademicApi.Controllers
 {
     [Route("api/mahasiswa")]
     [ApiController]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status500InternalServerError)]
     public class MahasiswaController : ControllerBase
     {
         private readonly IMahasiswaDAL _mahasiswaDal;
@@ -28,7 +29,7 @@ namespace AcademicApi.Controllers
 
         [HttpGet]
         [ProducesResponseType(typeof(IEnumerable<MahasiswaDto>), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
         public async Task<ActionResult<IEnumerable<MahasiswaDto>>> GetAllAsync(
             [FromQuery] string? search,
             [FromQuery] string? sortBy,
@@ -85,7 +86,7 @@ namespace AcademicApi.Controllers
 
         [HttpGet("{id:int}")]
         [ProducesResponseType(typeof(MahasiswaDto), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
         public async Task<ActionResult<MahasiswaDto>> GetByIdAsync(int id)
         {
             var mahasiswa = await _mahasiswaDal.GetByIdAsync(id);
@@ -99,9 +100,9 @@ namespace AcademicApi.Controllers
 
         [HttpPost]
         [ProducesResponseType(typeof(MahasiswaDto), StatusCodes.Status201Created)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
         public async Task<ActionResult<MahasiswaDto>> CreateAsync(MahasiswaCreateDto dto)
         {
             var nim = dto.Nim.Trim();
@@ -134,9 +135,9 @@ namespace AcademicApi.Controllers
 
         [HttpPut("{id:int}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> UpdateAsync(int id, MahasiswaUpdateDto dto)
         {
             var mahasiswa = await _mahasiswaDal.GetByIdAsync(id);
@@ -170,7 +171,7 @@ namespace AcademicApi.Controllers
 
         [HttpDelete("{id:int}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> DeleteAsync(int id)
         {
             var mahasiswa = await _mahasiswaDal.GetByIdAsync(id);

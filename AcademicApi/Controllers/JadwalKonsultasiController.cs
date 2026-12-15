@@ -6,6 +6,7 @@ namespace AcademicApi.Controllers;
 
 [ApiController]
 [Route("api/jadwal-konsultasi")]
+[ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status500InternalServerError)]
 public class JadwalKonsultasiController : ControllerBase
 {
     private readonly IJadwalKonsultasiService _jadwalService;
@@ -25,7 +26,7 @@ public class JadwalKonsultasiController : ControllerBase
 
     [HttpGet("{id:int}")]
     [ProducesResponseType(typeof(JadwalKonsultasiDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetByIdAsync(int id)
     {
         var result = await _jadwalService.GetByIdAsync(id);
@@ -34,7 +35,7 @@ public class JadwalKonsultasiController : ControllerBase
 
     [HttpGet("/api/dosen/{dosenId:int}/jadwal-konsultasi")]
     [ProducesResponseType(typeof(IEnumerable<JadwalKonsultasiDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetByDosenAsync(int dosenId)
     {
         var result = await _jadwalService.GetByDosenAsync(dosenId);
@@ -43,7 +44,7 @@ public class JadwalKonsultasiController : ControllerBase
 
     [HttpGet("/api/dosen/{dosenId:int}/jadwal-konsultasi/tersedia")]
     [ProducesResponseType(typeof(IEnumerable<JadwalKonsultasiDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAvailableByDosenAsync(int dosenId)
     {
         var result = await _jadwalService.GetAvailableByDosenAsync(dosenId);
@@ -52,8 +53,8 @@ public class JadwalKonsultasiController : ControllerBase
 
     [HttpPost]
     [ProducesResponseType(typeof(JadwalKonsultasiDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CreateAsync(JadwalKonsultasiCreateDto dto)
     {
         var result = await _jadwalService.CreateAsync(dto);
@@ -69,9 +70,9 @@ public class JadwalKonsultasiController : ControllerBase
 
     [HttpPut("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> UpdateAsync(int id, JadwalKonsultasiUpdateDto dto)
     {
         var result = await _jadwalService.UpdateAsync(id, dto);
@@ -80,8 +81,8 @@ public class JadwalKonsultasiController : ControllerBase
 
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DeleteAsync(int id)
     {
         var result = await _jadwalService.DeleteAsync(id);

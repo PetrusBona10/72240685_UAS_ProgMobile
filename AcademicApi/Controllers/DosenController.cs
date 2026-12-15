@@ -9,6 +9,7 @@ namespace AcademicApi.Controllers
 {
     [Route("api/dosen")]
     [ApiController]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status500InternalServerError)]
     public class DosenController : ControllerBase
     {
         private readonly IDosenDAL _dosenDal;
@@ -36,7 +37,7 @@ namespace AcademicApi.Controllers
 
         [HttpGet("{id:int}")]
         [ProducesResponseType(typeof(DosenDto), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
         public async Task<ActionResult<DosenDto>> GetByIdAsync(int id)
         {
             var dosen = await _dosenDal.GetByIdAsync(id);
@@ -50,8 +51,8 @@ namespace AcademicApi.Controllers
 
         [HttpPost]
         [ProducesResponseType(typeof(DosenDto), StatusCodes.Status201Created)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
         public async Task<ActionResult<DosenDto>> CreateAsync(DosenCreateDto dto)
         {
             var nidn = dto.Nidn.Trim();
@@ -77,9 +78,9 @@ namespace AcademicApi.Controllers
 
         [HttpPut("{id:int}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> UpdateAsync(int id, DosenUpdateDto dto)
         {
             var dosen = await _dosenDal.GetByIdAsync(id);
@@ -107,8 +108,8 @@ namespace AcademicApi.Controllers
 
         [HttpDelete("{id:int}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> DeleteAsync(int id)
         {
             var dosen = await _dosenDal.GetByIdAsync(id);
