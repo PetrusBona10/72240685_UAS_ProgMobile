@@ -66,15 +66,28 @@ else if (_consultation is not null)
             </section>
         }
 
-        <div class="checkin-actions">
-            <button class="btn btn-primary" type="button" disabled="@_isBusy" @onclick="GetLocationAndCheckInAsync">
-                @if (_isBusy)
-                {
-                    <span class="btn__spinner" aria-hidden="true"></span>
-                }
-                @(_isBusy ? _busyLabel : "Ambil Lokasi dan Check-in")
-            </button>
-        </div>
+        @if (_submitError is not null)
+        {
+            <section class="card checkin-error-card" role="alert">
+                <h2>Check-in belum berhasil dikirim</h2>
+                <p>@_submitError</p>
+                <button class="btn btn-primary btn--sm" type="button" disabled="@_isBusy" @onclick="RetrySubmissionAsync">
+                    @(_isBusy ? "Mengirim check-in..." : "Coba Lagi")
+                </button>
+            </section>
+        }
+        else if (_pendingCheckInRequest is null)
+        {
+            <div class="checkin-actions">
+                <button class="btn btn-primary" type="button" disabled="@_isBusy" @onclick="GetLocationAndCheckInAsync">
+                    @if (_isBusy)
+                    {
+                        <span class="btn__spinner" aria-hidden="true"></span>
+                    }
+                    @(_isBusy ? _busyLabel : "Ambil Lokasi dan Check-in")
+                </button>
+            </div>
+        }
     }
     else if (_consultation.WaktuCheckIn.HasValue)
     {
@@ -101,12 +114,14 @@ else if (_consultation is not null)
 
     private KonsultasiModel? _consultation;
     private LocationResult? _location;
+    private CheckInRequest? _pendingCheckInRequest;
     private bool _isLoading = true;
     private bool _isBusy;
     private bool _permissionDenied;
     private string _busyLabel = "Mengambil lokasi...";
     private string? _loadError;
     private string? _locationError;
+    private string? _submitError;
 
     private bool CanCheckIn => _consultation is not null
         && _consultation.StatusKonsultasi == "Disetujui"
@@ -144,7 +159,7 @@ else if (_consultation is not null)
 
     private async Task GetLocationAndCheckInAsync()
     {
-        if (_isBusy || !CanCheckIn || _consultation is null)
+        if (_isBusy || _pendingCheckInRequest is not null || !CanCheckIn || _consultation is null)
         {
             return;
         }
@@ -169,21 +184,45 @@ else if (_consultation is not null)
         {
             ToastService.ShowWarning("Akurasi lokasi tidak tersedia", "Perangkat tidak memberikan informasi akurasi. Check-in akan dikirim dengan lokasi yang tersedia.");
         }
-        _busyLabel = "Mengirim check-in...";
-        await InvokeAsync(StateHasChanged);
-
-        var request = new CheckInRequest
+        _pendingCheckInRequest = new CheckInRequest
         {
             WaktuCheckIn = DateTimeOffset.Now,
             Latitude = locationResult.Latitude.Value,
             Longitude = locationResult.Longitude.Value,
             AkurasiLokasi = locationResult.Accuracy,
         };
-        var response = await KonsultasiService.CheckInAsync(_consultation.KonsultasiId, request);
+        await SendPendingCheckInAsync();
+    }
+
+    private async Task RetrySubmissionAsync()
+    {
+        if (_isBusy || _pendingCheckInRequest is null || !CanCheckIn || _consultation is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        await SendPendingCheckInAsync();
+    }
+
+    private async Task SendPendingCheckInAsync()
+    {
+        if (_pendingCheckInRequest is null || _consultation is null)
+        {
+            _isBusy = false;
+            return;
+        }
+
+        _submitError = null;
+        _busyLabel = "Mengirim check-in...";
+        await InvokeAsync(StateHasChanged);
+
+        var response = await KonsultasiService.CheckInAsync(_consultation.KonsultasiId, _pendingCheckInRequest);
         _isBusy = false;
 
         if (!response.Success)
         {
+            _submitError = response.Message;
             ToastService.ShowError("Check-in gagal", response.Message);
             return;
         }
