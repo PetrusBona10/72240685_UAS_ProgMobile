@@ -1,6 +1,8 @@
 @page "/mhs/ajukan/{JadwalId:int}"
+@implements IAsyncDisposable
 @inject IUserContext UserContext
-@inject IJadwalKonsultasiService JadwalService
+@inject IOfflineDataService OfflineDataService
+@inject IConnectivityService ConnectivityService
 @inject IKonsultasiService KonsultasiService
 @inject ToastService ToastService
 @inject NavigationManager Navigation
@@ -14,42 +16,51 @@
 
 @if (_isLoading)
 {
-    <section class="preview-section" aria-label="Memuat ringkasan jadwal">
-        <LoadingState Count="2" />
-    </section>
+    <section class="preview-section" aria-label="Memuat ringkasan jadwal"><LoadingState Count="2" /></section>
 }
-else if (_loadError is not null)
+else if (_loadError is not null && !_draftRestored)
 {
-    <section class="preview-section">
-        <ErrorState Title="Jadwal tidak dapat dimuat" Message="@_loadError" OnRetry="LoadScheduleAsync" />
-    </section>
-}
-else if (_jadwal is null)
-{
-    <section class="preview-section">
-        <EmptyState Title="Jadwal tidak ditemukan" Message="Jadwal ini mungkin sudah tidak tersedia.">
-            <a class="btn btn-primary btn--sm" href="/mhs/jadwal">Pilih jadwal lain</a>
-        </EmptyState>
-    </section>
-}
-else if (_jadwal.StatusJadwal != "Tersedia")
-{
-    <section class="preview-section">
-        <EmptyState Title="Jadwal sudah tidak tersedia" Message="Pilih jadwal lain dari daftar jadwal dosen wali.">
-            <a class="btn btn-primary btn--sm" href="/mhs/jadwal">Muat ulang jadwal</a>
-        </EmptyState>
-    </section>
+    <section class="preview-section"><ErrorState Title="Jadwal tidak dapat dimuat" Message="@_loadError" OnRetry="LoadAsync" /></section>
 }
 else
 {
-    <JadwalInfoCard Tanggal="_jadwal.Tanggal" JamMulai="_jadwal.JamMulai" JamSelesai="_jadwal.JamSelesai"
-                    Metode="_jadwal.Metode" Lokasi="_jadwal.Lokasi" Keterangan="_jadwal.Keterangan" />
-
+    @if (_draftRestored)
+    {
+        <p class="draft-restored-notice" role="status">Draft dipulihkan.</p>
+    }
+    @if (!ConnectivityService.IsOnline)
+    {
+        <p class="offline-action-notice" role="status">Anda sedang offline, draft disimpan di perangkat.</p>
+    }
+    else if (_isFromCache)
+    {
+        <p class="offline-action-notice" role="status">Jadwal ditampilkan dari cache. Kirim permohonan setelah data terbaru tersedia.</p>
+    }
+    @if (_jadwal is not null)
+    {
+        <JadwalInfoCard Tanggal="_jadwal.Tanggal" JamMulai="_jadwal.JamMulai" JamSelesai="_jadwal.JamSelesai"
+                        Metode="_jadwal.Metode" Lokasi="_jadwal.Lokasi" Keterangan="_jadwal.Keterangan" />
+    }
+    else
+    {
+        <section class="card draft-schedule-warning" role="status">
+            <p>Detail jadwal belum tersedia di cache. Draft tetap dapat disimpan dan dilanjutkan nanti.</p>
+        </section>
+    }
+    @if (_scheduleUnavailable)
+    {
+        <section class="card draft-schedule-warning" role="alert">
+            <p>Jadwal ini sudah tidak tersedia. Draft tetap tersimpan; pilih jadwal lain untuk mengirim permohonan.</p>
+            <a class="text-link" href="/mhs/jadwal">Lihat jadwal tersedia</a>
+        </section>
+    }
+    @if (_saveMessage is not null)
+    {
+        <p class="draft-saved-notice" role="status">@_saveMessage</p>
+    }
     @if (_submitError is not null)
     {
-        <section class="preview-section">
-            <ErrorState Title="Permohonan belum berhasil dikirim" Message="@_submitError" OnRetry="SubmitAsync" />
-        </section>
+        <section class="card request-submit-error" role="alert"><p>@_submitError</p></section>
     }
 
     <EditForm Model="_form" OnValidSubmit="OpenConfirmationAsync" class="card request-form">
@@ -57,31 +68,19 @@ else
         <ValidationSummary class="validation-summary" />
         <div class="form-field">
             <label class="form-label" for="request-topic">Topik konsultasi</label>
-            <InputText id="request-topic" class="form-control" maxlength="150" @bind-Value="_form.Topik" @bind-Value:event="oninput" disabled="@_isSubmitting" placeholder="Contoh: Diskusi rencana penelitian" />
-            <div class="request-form__meta">
-                <ValidationMessage For="@(() => _form.Topik)" />
-                <span>@_form.Topik.Length/150</span>
-            </div>
+            <InputText id="request-topic" class="form-control" maxlength="150" Value="_form.Topik" ValueChanged="OnTopicChangedAsync" ValueExpression="@(() => _form.Topik)" @oninput="OnTopicInput" disabled="@_isSubmitting" placeholder="Contoh: Diskusi rencana penelitian" />
+            <div class="request-form__meta"><ValidationMessage For="@(() => _form.Topik)" /><span>@_form.Topik.Length/150</span></div>
         </div>
         <div class="form-field">
             <label class="form-label" for="request-description">Deskripsi</label>
-            <InputTextArea id="request-description" class="form-control request-form__textarea" maxlength="1000" @bind-Value="_form.Deskripsi" @bind-Value:event="oninput" disabled="@_isSubmitting" placeholder="Jelaskan hal yang ingin dikonsultasikan." />
-            <div class="request-form__meta">
-                <ValidationMessage For="@(() => _form.Deskripsi)" />
-                <span>@_form.Deskripsi.Length/1000</span>
-            </div>
+            <InputTextArea id="request-description" class="form-control request-form__textarea" Value="_form.Deskripsi" ValueChanged="OnDescriptionChangedAsync" ValueExpression="@(() => _form.Deskripsi)" @oninput="OnDescriptionInput" disabled="@_isSubmitting" placeholder="Jelaskan hal yang ingin dikonsultasikan." />
+            <div class="request-form__meta"><ValidationMessage For="@(() => _form.Deskripsi)" /><span>@_form.Deskripsi.Length/1000</span></div>
         </div>
         <div class="request-form__actions">
-            <button class="btn btn-primary" type="submit" disabled="@_isSubmitting">
-                @if (_isSubmitting)
-                {
-                    <span class="btn__spinner" aria-hidden="true"></span>
-                    <span>Mengirim...</span>
-                }
-                else
-                {
-                    <span>Kirim</span>
-                }
+            <button class="btn btn-ghost" type="button" disabled="@_isSubmitting" @onclick="SaveDraftNowAsync">Simpan Draft</button>
+            <button class="btn btn-primary" type="submit" disabled="@(_isSubmitting || !CanSubmit)">
+                @if (_isSubmitting) { <span class="btn__spinner" aria-hidden="true"></span><span>Mengirim...</span> }
+                else { <span>Kirim</span> }
             </button>
         </div>
     </EditForm>
@@ -93,6 +92,7 @@ else
                ConfirmText="Kirim"
                ProcessingText="Mengirim..."
                IsProcessing="_isSubmitting"
+               IsDisabled="@(!CanSubmit)"
                OnConfirm="SubmitAsync"
                OnCancel="CancelConfirmation" />
 
@@ -102,47 +102,140 @@ else
 
     private JadwalModel? _jadwal;
     private PengajuanKonsultasiFormModel _form = new();
+    private CancellationTokenSource? _draftDebounce;
     private bool _isLoading = true;
     private bool _isSubmitting;
     private bool _confirmVisible;
+    private bool _isFromCache;
+    private bool _draftRestored;
+    private bool _scheduleUnavailable;
+    private bool _submissionSucceeded;
     private string? _loadError;
     private string? _submitError;
+    private string? _saveMessage;
 
-    protected override Task OnParametersSetAsync() => LoadScheduleAsync();
+    private bool CanSubmit => ConnectivityService.IsOnline && !_isFromCache && !_scheduleUnavailable
+        && _loadError is null && _jadwal?.StatusJadwal == "Tersedia";
 
-    private async Task LoadScheduleAsync()
+    protected override void OnInitialized() => ConnectivityService.Changed += OnConnectivityChanged;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
         _isLoading = true;
         _loadError = null;
-        if (UserContext.ActiveUserType != "Mahasiswa" || UserContext.ActiveMahasiswaId is null)
+        _submitError = null;
+        _scheduleUnavailable = false;
+        _isFromCache = false;
+        _draftRestored = false;
+        if (UserContext.ActiveUserType != "Mahasiswa" || UserContext.ActiveMahasiswaId is not int mahasiswaId)
         {
             Navigation.NavigateTo("/pilih-pengguna", replace: true);
             _isLoading = false;
             return;
         }
 
-        var result = await JadwalService.GetByIdAsync(JadwalId);
-        if (result.Success)
+        _form = new PengajuanKonsultasiFormModel { JadwalKonsultasiId = JadwalId, MahasiswaId = mahasiswaId };
+        var draftResult = await OfflineDataService.GetKonsultasiDraftAsync(mahasiswaId, JadwalId);
+        if (draftResult.Success && draftResult.Data is not null)
         {
-            _jadwal = result.Data;
-            _form = new PengajuanKonsultasiFormModel
+            _form.Topik = draftResult.Data.Topik;
+            _form.Deskripsi = draftResult.Data.Deskripsi;
+            _jadwal = draftResult.Data.Jadwal;
+            _draftRestored = true;
+            _saveMessage = null;
+        }
+
+        var scheduleResult = await OfflineDataService.GetAvailableJadwalForMahasiswaAsync(mahasiswaId);
+        if (scheduleResult.Success)
+        {
+            _isFromCache = scheduleResult.IsFromCache;
+            _jadwal = (scheduleResult.Data ?? []).FirstOrDefault(item => item.JadwalKonsultasiId == JadwalId);
+            if (_jadwal is null)
             {
-                JadwalKonsultasiId = JadwalId,
-                MahasiswaId = UserContext.ActiveMahasiswaId.Value,
-            };
+                _scheduleUnavailable = true;
+                _loadError = "Jadwal ini sudah tidak tersedia. Draft tetap tersimpan.";
+            }
+        }
+        else if (scheduleResult.CacheUnavailable)
+        {
+            _loadError = scheduleResult.Message;
         }
         else
         {
-            _loadError = result.Message;
+            _loadError = scheduleResult.Message;
         }
 
         _isLoading = false;
     }
 
+    private Task OnDraftChangedAsync()
+    {
+        _saveMessage = "Menyimpan draft...";
+        _draftDebounce?.Cancel();
+        _draftDebounce?.Dispose();
+        var cts = new CancellationTokenSource();
+        _draftDebounce = cts;
+        _ = SaveAfterDebounceAsync(cts);
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveAfterDebounceAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(800, cts.Token);
+            await InvokeAsync(SaveDraftNowAsync);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private Task OnTopicChangedAsync(string value)
+    {
+        _form.Topik = value;
+        return OnDraftChangedAsync();
+    }
+
+    private Task OnTopicInput(ChangeEventArgs args) => OnTopicChangedAsync(args.Value?.ToString() ?? string.Empty);
+
+    private Task OnDescriptionChangedAsync(string value)
+    {
+        _form.Deskripsi = value;
+        return OnDraftChangedAsync();
+    }
+
+    private Task OnDescriptionInput(ChangeEventArgs args) => OnDescriptionChangedAsync(args.Value?.ToString() ?? string.Empty);
+
+    private async Task SaveDraftNowAsync()
+    {
+        var mahasiswaId = _form.MahasiswaId;
+        if (mahasiswaId <= 0)
+        {
+            return;
+        }
+
+        var debounce = _draftDebounce;
+        _draftDebounce = null;
+        debounce?.Cancel();
+        debounce?.Dispose();
+        var result = await OfflineDataService.SaveKonsultasiDraftAsync(mahasiswaId, JadwalId, _form.Topik, _form.Deskripsi);
+        _saveMessage = result.Success ? "Draft tersimpan di perangkat." : result.Message;
+    }
+
     private Task OpenConfirmationAsync()
     {
-        _submitError = null;
-        _confirmVisible = true;
+        if (CanSubmit)
+        {
+            _submitError = null;
+            _confirmVisible = true;
+        }
+
         return Task.CompletedTask;
     }
 
@@ -154,32 +247,47 @@ else
 
     private async Task SubmitAsync()
     {
-        if (_isSubmitting)
+        if (_isSubmitting || !CanSubmit || UserContext.ActiveMahasiswaId != _form.MahasiswaId || _form.MahasiswaId <= 0)
         {
             return;
         }
 
+        var mahasiswaId = _form.MahasiswaId;
+        await SaveDraftNowAsync();
         _isSubmitting = true;
         _submitError = null;
         var result = await KonsultasiService.CreateAsync(_form);
         _isSubmitting = false;
         _confirmVisible = false;
 
-        if (result.Success && result.Data is not null)
+        if (result.Success && result.StatusCode == 201 && result.Data is not null)
         {
+            await OfflineDataService.DeleteKonsultasiDraftAsync(mahasiswaId, JadwalId);
+            _submissionSucceeded = true;
             ToastService.ShowSuccess("Permohonan terkirim", result.Message);
             Navigation.NavigateTo($"/mhs/konsultasi/{result.Data.KonsultasiId}");
             return;
         }
 
-        if (result.StatusCode is 403 or 409)
-        {
-            ToastService.ShowError("Permohonan gagal", result.Message);
-            Navigation.NavigateTo("/mhs/jadwal");
-            return;
-        }
-
-        _submitError = result.Message;
+        _saveMessage = "Draft tetap tersimpan di perangkat.";
+        _submitError = result.StatusCode is 404 or 409
+            ? "Jadwal sudah tidak tersedia atau telah dipilih mahasiswa lain. Draft Anda tetap tersimpan; pilih jadwal lain untuk melanjutkan."
+            : result.Success
+                ? "Permohonan belum mendapat konfirmasi pembuatan. Draft tetap tersimpan; coba kirim lagi."
+                : result.Message;
     }
 
+    private void OnConnectivityChanged(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    public async ValueTask DisposeAsync()
+    {
+        ConnectivityService.Changed -= OnConnectivityChanged;
+        _draftDebounce?.Cancel();
+        _draftDebounce?.Dispose();
+        if (!_submissionSucceeded && _form.JadwalKonsultasiId == JadwalId && _form.MahasiswaId > 0
+            && (!string.IsNullOrEmpty(_form.Topik) || !string.IsNullOrEmpty(_form.Deskripsi)))
+        {
+            await OfflineDataService.SaveKonsultasiDraftAsync(_form.MahasiswaId, JadwalId, _form.Topik, _form.Deskripsi);
+        }
+    }
 }

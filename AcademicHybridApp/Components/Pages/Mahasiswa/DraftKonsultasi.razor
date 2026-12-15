@@ -1,0 +1,143 @@
+@page "/mhs/draft"
+@inject IUserContext UserContext
+@inject IOfflineDataService OfflineDataService
+@inject NavigationManager Navigation
+@inject ToastService ToastService
+
+<div class="page-head">
+    <p class="eyebrow">Kampus Senja · Permohonan</p>
+    <h1 class="page-title">Draft konsultasi</h1>
+    <p class="page-subtitle">Draft tersimpan di perangkat dan hanya terlihat oleh mahasiswa yang membuatnya.</p>
+</div>
+
+@if (_isLoading)
+{
+    <section class="preview-section"><LoadingState Count="2" /></section>
+}
+else if (_errorMessage is not null)
+{
+    <section class="preview-section"><ErrorState Title="Draft tidak dapat dimuat" Message="@_errorMessage" OnRetry="LoadAsync" /></section>
+}
+else if (_drafts.Count == 0)
+{
+    <section class="preview-section">
+        <EmptyState Title="Belum ada draft konsultasi" Message="Draft yang Anda simpan akan muncul di sini.">
+            <a class="btn btn-primary btn--sm" href="/mhs/jadwal">Lihat jadwal</a>
+        </EmptyState>
+    </section>
+}
+else
+{
+    <section class="draft-list" aria-label="Daftar draft konsultasi">
+        @foreach (var draft in _drafts)
+        {
+            <article class="card draft-card">
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">@FormatUpdatedAt(draft.UpdatedAtUtc)</p>
+                        <h2 class="section-title">@(string.IsNullOrWhiteSpace(draft.Topik) ? "Tanpa topik" : draft.Topik)</h2>
+                    </div>
+                </div>
+                <p class="student-home__meta">@ScheduleSummary(draft)</p>
+                @if (!string.IsNullOrWhiteSpace(draft.Deskripsi))
+                {
+                    <p class="draft-card__description">@draft.Deskripsi</p>
+                }
+                <div class="detail-action-row">
+                    <button class="btn btn-primary btn--sm" type="button" @onclick="() => ContinueDraft(draft)">Lanjutkan</button>
+                    <button class="btn btn-danger btn--sm" type="button" @onclick="() => OpenDeleteDialog(draft)">Hapus</button>
+                </div>
+            </article>
+        }
+    </section>
+}
+
+<ConfirmDialog Visible="_confirmVisible"
+               Title="Hapus draft?"
+               Message="Draft ini akan dihapus dari perangkat."
+               ConfirmText="Hapus"
+               IsProcessing="_isDeleting"
+               OnConfirm="DeleteAsync"
+               OnCancel="CloseDeleteDialog" />
+
+@code {
+    private List<KonsultasiDraftModel> _drafts = [];
+    private KonsultasiDraftModel? _draftToDelete;
+    private bool _isLoading = true;
+    private bool _isDeleting;
+    private bool _confirmVisible;
+    private string? _errorMessage;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+        if (UserContext.ActiveUserType != "Mahasiswa" || UserContext.ActiveMahasiswaId is not int mahasiswaId)
+        {
+            Navigation.NavigateTo("/pilih-pengguna", replace: true);
+            _isLoading = false;
+            return;
+        }
+
+        var result = await OfflineDataService.GetKonsultasiDraftsAsync(mahasiswaId);
+        if (result.Success)
+        {
+            _drafts = result.Data ?? [];
+        }
+        else
+        {
+            _errorMessage = result.Message;
+        }
+
+        _isLoading = false;
+    }
+
+    private void ContinueDraft(KonsultasiDraftModel draft) =>
+        Navigation.NavigateTo($"/mhs/ajukan/{draft.JadwalKonsultasiId}");
+
+    private void OpenDeleteDialog(KonsultasiDraftModel draft)
+    {
+        _draftToDelete = draft;
+        _confirmVisible = true;
+    }
+
+    private Task CloseDeleteDialog()
+    {
+        _confirmVisible = false;
+        _draftToDelete = null;
+        return Task.CompletedTask;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_draftToDelete is null || _isDeleting || UserContext.ActiveMahasiswaId is not int mahasiswaId)
+        {
+            return;
+        }
+
+        _isDeleting = true;
+        var result = await OfflineDataService.DeleteKonsultasiDraftAsync(mahasiswaId, _draftToDelete.JadwalKonsultasiId);
+        _isDeleting = false;
+        _confirmVisible = false;
+        if (result.Success)
+        {
+            ToastService.ShowSuccess("Draft dihapus", result.Message);
+            await LoadAsync();
+        }
+        else
+        {
+            ToastService.ShowError("Draft belum terhapus", result.Message);
+        }
+
+        _draftToDelete = null;
+    }
+
+    private static string ScheduleSummary(KonsultasiDraftModel draft) => draft.Jadwal is null
+        ? $"Jadwal {draft.JadwalKonsultasiId} · detail jadwal belum tersimpan di cache"
+        : $"{DateFormat.WeekdayMonthDayYear(draft.Jadwal.Tanggal)} · {DateFormat.Time(draft.Jadwal.JamMulai)}–{DateFormat.Time(draft.Jadwal.JamSelesai)} WIB · {draft.Jadwal.Metode} · {draft.Jadwal.Lokasi}";
+
+    private static string FormatUpdatedAt(DateTimeOffset timestamp) =>
+        $"Diubah {timestamp.ToOffset(TimeSpan.FromHours(7)).ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.GetCultureInfo("id-ID"))} WIB";
+}

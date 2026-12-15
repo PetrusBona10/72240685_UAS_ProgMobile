@@ -55,7 +55,7 @@ namespace AcademicHybridApp.Services
                     var data = await response.Content.ReadFromJsonAsync<TResponse>();
                     return data is null
                         ? ServiceResult<TResponse>.Fail(ServiceMessages.InvalidResponse)
-                        : ServiceResult<TResponse>.Ok(data, successMessage);
+                        : ServiceResult<TResponse>.Ok(data, successMessage, (int)response.StatusCode);
                 });
         }
 

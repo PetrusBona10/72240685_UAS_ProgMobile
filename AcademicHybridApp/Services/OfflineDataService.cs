@@ -123,6 +123,97 @@ public sealed class OfflineDataService : IOfflineDataService
     public Task<OfflineDataResult<List<KonsultasiModel>>> GetKonsultasiDosenAsync(int dosenId) =>
         GetKonsultasiListAsync(DosenOwnerType, dosenId, () => _konsultasiService.GetByDosenAsync(dosenId));
 
+    public async Task<ServiceResult<KonsultasiDraftModel?>> GetKonsultasiDraftAsync(int mahasiswaId, int jadwalKonsultasiId)
+    {
+        try
+        {
+            var draft = await _localDatabase.GetKonsultasiDraftAsync(mahasiswaId, jadwalKonsultasiId);
+            if (draft is null)
+            {
+                return ServiceResult<KonsultasiDraftModel?>.Ok(null);
+            }
+
+            var model = await MapDraftAsync(mahasiswaId, draft);
+            return ServiceResult<KonsultasiDraftModel?>.Ok(model);
+        }
+        catch (Exception)
+        {
+            return ServiceResult<KonsultasiDraftModel?>.Fail(ServiceMessages.Unexpected);
+        }
+    }
+
+    public async Task<ServiceResult<List<KonsultasiDraftModel>>> GetKonsultasiDraftsAsync(int mahasiswaId)
+    {
+        try
+        {
+            var drafts = await _localDatabase.GetKonsultasiDraftsAsync(mahasiswaId);
+            var models = new List<KonsultasiDraftModel>(drafts.Count);
+            foreach (var draft in drafts)
+            {
+                models.Add(await MapDraftAsync(mahasiswaId, draft));
+            }
+
+            return ServiceResult<List<KonsultasiDraftModel>>.Ok(models);
+        }
+        catch (Exception)
+        {
+            return ServiceResult<List<KonsultasiDraftModel>>.Fail(ServiceMessages.Unexpected);
+        }
+    }
+
+    public async Task<ServiceResult> SaveKonsultasiDraftAsync(int mahasiswaId, int jadwalKonsultasiId, string topik, string deskripsi)
+    {
+        try
+        {
+            await _localDatabase.SaveKonsultasiDraftAsync(mahasiswaId, jadwalKonsultasiId, topik, deskripsi, DateTimeOffset.UtcNow);
+            return ServiceResult.Ok("Draft tersimpan di perangkat.");
+        }
+        catch (Exception)
+        {
+            return ServiceResult.Fail(ServiceMessages.Unexpected);
+        }
+    }
+
+    public async Task<ServiceResult> DeleteKonsultasiDraftAsync(int mahasiswaId, int jadwalKonsultasiId)
+    {
+        try
+        {
+            await _localDatabase.DeleteKonsultasiDraftAsync(mahasiswaId, jadwalKonsultasiId);
+            return ServiceResult.Ok("Draft dihapus.");
+        }
+        catch (Exception)
+        {
+            return ServiceResult.Fail(ServiceMessages.Unexpected);
+        }
+    }
+
+    private async Task<KonsultasiDraftModel> MapDraftAsync(int mahasiswaId, ConsultationDraftRecord draft)
+    {
+        JadwalModel? jadwal = null;
+        var snapshot = await _localDatabase.GetJadwalSnapshotAsync(MahasiswaOwnerType, OwnerId(mahasiswaId));
+        if (snapshot is not null)
+        {
+            try
+            {
+                jadwal = (JsonSerializer.Deserialize<List<JadwalModel>>(snapshot.PayloadJson, _jsonOptions) ?? [])
+                    .FirstOrDefault(item => item.JadwalKonsultasiId == draft.JadwalKonsultasiId);
+            }
+            catch (JsonException)
+            {
+                // The draft remains available even if its cached schedule cannot be read.
+            }
+        }
+
+        return new KonsultasiDraftModel
+        {
+            JadwalKonsultasiId = draft.JadwalKonsultasiId,
+            Topik = draft.Topik,
+            Deskripsi = draft.Deskripsi,
+            UpdatedAtUtc = draft.UpdatedAtUtc,
+            Jadwal = jadwal,
+        };
+    }
+
     private Task<OfflineDataResult<List<JadwalModel>>> GetJadwalListAsync(
         string ownerType,
         int ownerId,

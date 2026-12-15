@@ -1242,6 +1242,64 @@ textarea.form-control {
     color: #854D0E;
 }
 
+.draft-restored-notice,
+.draft-saved-notice {
+    margin: 0 0 14px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: rgba(35, 108, 86, 0.1);
+    color: var(--color-forest, #236C56);
+    font-size: 0.8125rem;
+}
+
+.draft-schedule-warning,
+.request-submit-error {
+    margin: 0 0 14px;
+    padding: 14px;
+}
+
+.draft-schedule-warning p,
+.request-submit-error p {
+    margin: 0 0 8px;
+}
+
+.draft-count-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0 0 18px;
+    padding: 16px 18px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.draft-count-card__count {
+    display: grid;
+    min-width: 38px;
+    height: 38px;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--color-forest, #236C56);
+    color: #fff;
+    font-weight: 700;
+}
+
+.draft-list {
+    display: grid;
+    gap: 14px;
+}
+
+.draft-card {
+    padding: 18px;
+}
+
+.draft-card__description {
+    margin: 12px 0 16px;
+    color: var(--color-text-muted, #6B6B62);
+    white-space: pre-wrap;
+}
+
 .active-user__chip {
     display: inline-flex;
     align-items: center;

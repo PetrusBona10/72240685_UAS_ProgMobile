@@ -13,4 +13,12 @@ public interface IOfflineDataService
     Task<OfflineDataResult<List<JadwalModel>>> GetJadwalDosenAsync(int dosenId);
 
     Task<OfflineDataResult<List<KonsultasiModel>>> GetKonsultasiDosenAsync(int dosenId);
+
+    Task<ServiceResult<KonsultasiDraftModel?>> GetKonsultasiDraftAsync(int mahasiswaId, int jadwalKonsultasiId);
+
+    Task<ServiceResult<List<KonsultasiDraftModel>>> GetKonsultasiDraftsAsync(int mahasiswaId);
+
+    Task<ServiceResult> SaveKonsultasiDraftAsync(int mahasiswaId, int jadwalKonsultasiId, string topik, string deskripsi);
+
+    Task<ServiceResult> DeleteKonsultasiDraftAsync(int mahasiswaId, int jadwalKonsultasiId);
 }

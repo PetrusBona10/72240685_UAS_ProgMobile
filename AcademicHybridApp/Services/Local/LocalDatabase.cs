@@ -59,6 +59,86 @@ public sealed class LocalDatabase
         Preferences.Default.Set(LastSyncPreferenceKey, timestamp.ToUniversalTime().ToString("O"));
     }
 
+    public async Task SaveKonsultasiDraftAsync(int mahasiswaId, int jadwalKonsultasiId, string topik, string deskripsi, DateTimeOffset updatedAtUtc)
+    {
+        await InitializeAsync();
+        await using var connection = new SqliteConnection($"Data Source={_databasePath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO KonsultasiDraft (JadwalKonsultasiId, OwnerType, OwnerId, CachedAtUtc, Topik, Deskripsi)
+            VALUES ($jadwalId, 'Mahasiswa', $mahasiswaId, $updatedAtUtc, $topik, $deskripsi)
+            ON CONFLICT (OwnerType, OwnerId, JadwalKonsultasiId) DO UPDATE SET
+                CachedAtUtc = excluded.CachedAtUtc,
+                Topik = excluded.Topik,
+                Deskripsi = excluded.Deskripsi;
+            """;
+        command.Parameters.AddWithValue("$jadwalId", jadwalKonsultasiId);
+        command.Parameters.AddWithValue("$mahasiswaId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$updatedAtUtc", updatedAtUtc.ToUniversalTime().ToString("O"));
+        command.Parameters.AddWithValue("$topik", topik);
+        command.Parameters.AddWithValue("$deskripsi", deskripsi);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    public async Task<ConsultationDraftRecord?> GetKonsultasiDraftAsync(int mahasiswaId, int jadwalKonsultasiId)
+    {
+        await InitializeAsync();
+        await using var connection = new SqliteConnection($"Data Source={_databasePath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT JadwalKonsultasiId, CachedAtUtc, Topik, Deskripsi
+            FROM KonsultasiDraft
+            WHERE OwnerType = 'Mahasiswa' AND OwnerId = $mahasiswaId AND JadwalKonsultasiId = $jadwalId
+            LIMIT 1;
+            """;
+        command.Parameters.AddWithValue("$mahasiswaId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$jadwalId", jadwalKonsultasiId);
+        await using var reader = await command.ExecuteReaderAsync();
+        return await reader.ReadAsync() && DateTimeOffset.TryParse(reader.GetString(1), out var updatedAt)
+            ? new ConsultationDraftRecord(reader.GetInt32(0), updatedAt.ToUniversalTime(), reader.GetString(2), reader.GetString(3))
+            : null;
+    }
+
+    public async Task<List<ConsultationDraftRecord>> GetKonsultasiDraftsAsync(int mahasiswaId)
+    {
+        await InitializeAsync();
+        await using var connection = new SqliteConnection($"Data Source={_databasePath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT JadwalKonsultasiId, CachedAtUtc, Topik, Deskripsi
+            FROM KonsultasiDraft
+            WHERE OwnerType = 'Mahasiswa' AND OwnerId = $mahasiswaId
+            ORDER BY CachedAtUtc DESC;
+            """;
+        command.Parameters.AddWithValue("$mahasiswaId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var drafts = new List<ConsultationDraftRecord>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            if (DateTimeOffset.TryParse(reader.GetString(1), out var updatedAt))
+            {
+                drafts.Add(new ConsultationDraftRecord(reader.GetInt32(0), updatedAt.ToUniversalTime(), reader.GetString(2), reader.GetString(3)));
+            }
+        }
+
+        return drafts;
+    }
+
+    public async Task DeleteKonsultasiDraftAsync(int mahasiswaId, int jadwalKonsultasiId)
+    {
+        await InitializeAsync();
+        await using var connection = new SqliteConnection($"Data Source={_databasePath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM KonsultasiDraft WHERE OwnerType = 'Mahasiswa' AND OwnerId = $mahasiswaId AND JadwalKonsultasiId = $jadwalId;";
+        command.Parameters.AddWithValue("$mahasiswaId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$jadwalId", jadwalKonsultasiId);
+        await command.ExecuteNonQueryAsync();
+    }
+
     public Task SaveJadwalSnapshotAsync<T>(string ownerType, string ownerId, T data, DateTimeOffset cachedAtUtc) =>
         SaveSnapshotAsync("CachedJadwal", "JadwalKonsultasiId", ownerType, ownerId, data, cachedAtUtc);
 
@@ -156,6 +236,8 @@ public sealed class LocalDatabase
                 Topik TEXT NOT NULL,
                 Deskripsi TEXT NOT NULL
             );
+            CREATE UNIQUE INDEX IF NOT EXISTS UX_KonsultasiDraft_Owner_Schedule
+                ON KonsultasiDraft (OwnerType, OwnerId, JadwalKonsultasiId);
 
             CREATE TABLE IF NOT EXISTS SyncQueueItem (
                 LocalId INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -182,3 +264,4 @@ public sealed class LocalDatabase
 }
 
 public sealed record OfflineCacheSnapshot(string PayloadJson, DateTimeOffset CachedAtUtc);
+public sealed record ConsultationDraftRecord(int JadwalKonsultasiId, DateTimeOffset UpdatedAtUtc, string Topik, string Deskripsi);

@@ -1,4 +1,5 @@
 @page "/mhs/jadwal"
+@implements IDisposable
 @inject IUserContext UserContext
 @inject IOfflineDataService OfflineDataService
 @inject IConnectivityService ConnectivityService
@@ -54,7 +55,7 @@ else
                     {
                         <JadwalCard Jadwal="jadwal" ShowStatus="false" ShowAvailableLabel="true">
                             <Actions>
-                                <button class="btn btn-primary btn--sm" type="button" disabled="@(!CanUseLiveData)" title="@(CanUseLiveData ? "Pilih jadwal" : "Aksi ini memerlukan koneksi dan data terbaru dari server.")" @onclick="() => SelectSchedule(jadwal.JadwalKonsultasiId)">Pilih</button>
+                                <button class="btn btn-primary btn--sm" type="button" title="@(CanUseLiveData ? "Pilih jadwal" : "Buat draft menggunakan jadwal tersimpan di perangkat.")" @onclick="() => SelectSchedule(jadwal.JadwalKonsultasiId)">@ScheduleActionLabel</button>
                             </Actions>
                         </JadwalCard>
                     }
@@ -73,6 +74,8 @@ else
     private string? _errorMessage;
 
     private bool CanUseLiveData => ConnectivityService.IsOnline && !_isFromCache;
+
+    protected override void OnInitialized() => ConnectivityService.Changed += OnConnectivityChanged;
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -111,10 +114,15 @@ else
 
     private void SelectSchedule(int jadwalId)
     {
-        if (CanUseLiveData)
-        {
-            Navigation.NavigateTo($"/mhs/ajukan/{jadwalId}");
-        }
+        Navigation.NavigateTo(CanUseLiveData
+            ? $"/mhs/ajukan/{jadwalId}"
+            : $"/mhs/ajukan/{jadwalId}?draft=true");
     }
+
+    private string ScheduleActionLabel => CanUseLiveData ? "Pilih" : "Buat Draft";
+
+    private void OnConnectivityChanged(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => ConnectivityService.Changed -= OnConnectivityChanged;
 
 }

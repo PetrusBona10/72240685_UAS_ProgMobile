@@ -40,13 +40,14 @@ namespace AcademicHybridApp.Models
 
         public int? StatusCode { get; set; }
 
-        public static ServiceResult<T> Ok(T data, string message = "Berhasil.")
+        public static ServiceResult<T> Ok(T data, string message = "Berhasil.", int? statusCode = null)
         {
             return new ServiceResult<T>
             {
                 Success = true,
                 Message = message,
                 Data = data,
+                StatusCode = statusCode,
             };
         }
 
