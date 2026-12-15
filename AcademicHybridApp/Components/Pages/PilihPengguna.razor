@@ -139,8 +139,15 @@
         IsLoading = true;
         ErrorMessage = null;
         var result = await DosenService.GetAllAsync();
-        Dosen = result.Data ?? [];
-        ErrorMessage = result.Success ? null : result.Message;
+        if (!result.Success)
+        {
+            Dosen = [];
+            ErrorMessage = result.Message;
+        }
+        else
+        {
+            Dosen = result.Data ?? [];
+        }
         IsLoading = false;
     }
 
@@ -149,8 +156,15 @@
         IsLoading = true;
         ErrorMessage = null;
         var result = await MahasiswaService.GetAllAsync();
-        Mahasiswa = result.Data ?? [];
-        ErrorMessage = result.Success ? null : result.Message;
+        if (!result.Success)
+        {
+            Mahasiswa = [];
+            ErrorMessage = result.Message;
+        }
+        else
+        {
+            Mahasiswa = result.Data ?? [];
+        }
         IsLoading = false;
     }
 
