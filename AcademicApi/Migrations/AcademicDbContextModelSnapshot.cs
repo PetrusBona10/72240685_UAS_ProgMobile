@@ -107,9 +107,11 @@ namespace AcademicApi.Migrations
                         .HasColumnType("REAL");
 
                     b.Property<string>("AlasanPenolakan")
+                        .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("CatatanDosen")
+                        .HasMaxLength(1000)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Deskripsi")

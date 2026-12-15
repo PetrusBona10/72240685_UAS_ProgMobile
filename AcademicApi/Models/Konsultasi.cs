@@ -23,8 +23,10 @@ public class Konsultasi
     [Required, StringLength(20)]
     public string StatusKonsultasi { get; set; } = AcademicApi.Constants.StatusKonsultasi.Diajukan;
 
+    [StringLength(500)]
     public string? AlasanPenolakan { get; set; }
 
+    [StringLength(1000)]
     public string? CatatanDosen { get; set; }
 
     public DateTime? WaktuCheckIn { get; set; }
