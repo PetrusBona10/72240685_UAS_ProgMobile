@@ -15,6 +15,7 @@ public static class MauiProgram
 		builder.Services.AddMauiBlazorWebView();
 		builder.Services.AddScoped<ToastService>();
 		builder.Services.AddSingleton<IUserContext, UserContext>();
+		builder.Services.AddSingleton<ILocationService, LocationService>();
 
 		builder.Services.AddHttpClient<IDosenService, DosenService>(client =>
 		{

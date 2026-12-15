@@ -1977,6 +1977,76 @@ textarea.form-control {
     font-weight: 850;
 }
 
+.checkin-summary-card,
+.checkin-location-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px;
+}
+
+.checkin-explanation {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+    padding: 14px 16px;
+    border: 1px dashed rgba(15, 118, 110, 0.32);
+    border-radius: var(--radius-lg);
+    background: rgba(227, 241, 238, 0.58);
+}
+
+.checkin-explanation__icon {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    place-items: center;
+    border-radius: 13px;
+    background: var(--surface);
+    color: var(--teal);
+    font-size: 1.25rem;
+}
+
+.checkin-explanation p {
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.55;
+}
+
+.checkin-location-card {
+    margin-top: 12px;
+}
+
+.checkin-error-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 9px;
+    margin-top: 12px;
+    padding: 16px;
+    border-color: rgba(194, 65, 12, 0.2);
+    background: var(--danger-soft);
+}
+
+.checkin-error-card h2 {
+    color: #9A3412;
+    font-size: 0.875rem;
+    font-weight: 850;
+}
+
+.checkin-error-card p {
+    color: var(--muted);
+    font-size: 0.8125rem;
+    line-height: 1.55;
+}
+
+.checkin-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 14px;
+}
+
 @media (max-width: 480px) {
     .consultation-detail-grid {
         grid-template-columns: 1fr;
@@ -1997,6 +2067,14 @@ textarea.form-control {
 
     .schedule-card__footer {
         align-items: center;
+    }
+
+    .checkin-explanation {
+        align-items: flex-start;
+    }
+
+    .checkin-actions .btn {
+        width: 100%;
     }
 }
 
