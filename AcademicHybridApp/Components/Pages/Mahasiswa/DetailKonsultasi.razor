@@ -139,7 +139,14 @@ else if (_consultation is not null)
                 }
                 @if (CanCheckIn)
                 {
-                    <button class="btn btn-primary btn--sm" type="button" disabled="@(_isBusy || !CanUseLiveData)" title="@(CanUseLiveData ? "Menuju check-in" : "Aksi ini memerlukan koneksi dan data terbaru dari server.")" @onclick="GoToCheckIn">Menuju check-in</button>
+                    @if (_hasQueuedCheckIn)
+                    {
+                        <button class="btn btn-primary btn--sm" type="button" disabled>Check-in menunggu sinkronisasi</button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-primary btn--sm" type="button" disabled="@_isBusy" title="Buka halaman check-in" @onclick="GoToCheckIn">Menuju check-in</button>
+                    }
                 }
             </div>
         }
@@ -168,6 +175,7 @@ else if (_consultation is not null)
     private bool _confirmCancelVisible;
     private bool _isFromCache;
     private bool _cacheUnavailable;
+    private bool _hasQueuedCheckIn;
     private DateTimeOffset? _cachedAtUtc;
     private string? _errorMessage;
 
@@ -186,6 +194,7 @@ else if (_consultation is not null)
         _errorMessage = null;
         _isFromCache = false;
         _cacheUnavailable = false;
+        _hasQueuedCheckIn = false;
         _cachedAtUtc = null;
         if (UserContext.ActiveUserType != "Mahasiswa" || UserContext.ActiveMahasiswaId is null)
         {
@@ -200,6 +209,8 @@ else if (_consultation is not null)
             _consultation = result.Data;
             _isFromCache = result.IsFromCache;
             _cachedAtUtc = result.CachedAtUtc;
+            var queued = await OfflineDataService.HasQueuedCheckInAsync(UserContext.ActiveMahasiswaId.Value, Id);
+            _hasQueuedCheckIn = queued.Success && queued.Data;
         }
         else if (result.CacheUnavailable)
         {
@@ -297,7 +308,7 @@ else if (_consultation is not null)
 
     private void GoToCheckIn()
     {
-        if (CanCheckIn && !_isBusy && CanUseLiveData)
+        if (CanCheckIn && !_isBusy && !_hasQueuedCheckIn)
         {
             Navigation.NavigateTo($"/mhs/checkin/{Id}");
         }

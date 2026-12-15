@@ -21,4 +21,8 @@ public interface IOfflineDataService
     Task<ServiceResult> SaveKonsultasiDraftAsync(int mahasiswaId, int jadwalKonsultasiId, string topik, string deskripsi);
 
     Task<ServiceResult> DeleteKonsultasiDraftAsync(int mahasiswaId, int jadwalKonsultasiId);
+
+    Task<ServiceResult<bool>> QueueCheckInAsync(int mahasiswaId, int konsultasiId, CheckInRequest request);
+
+    Task<ServiceResult<bool>> HasQueuedCheckInAsync(int mahasiswaId, int konsultasiId);
 }

@@ -1,6 +1,7 @@
 using Microsoft.Maui.Storage;
 using Microsoft.Data.Sqlite;
 using System.Text.Json;
+using AcademicHybridApp.Models;
 
 namespace AcademicHybridApp.Services.Local;
 
@@ -140,6 +141,46 @@ public sealed class LocalDatabase
         await command.ExecuteNonQueryAsync();
     }
 
+    public async Task<bool> QueueCheckInAsync(int mahasiswaId, int konsultasiId, CheckInRequest request, DateTimeOffset createdAt)
+    {
+        await InitializeAsync();
+        await using var connection = new SqliteConnection($"Data Source={_databasePath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO SyncQueueItem (EntityType, EntityId, Operation, PayloadJson, CreatedAt, SyncStatus, RetryCount, LastError, OwnerType, OwnerId, CachedAtUtc)
+            SELECT 'CheckIn', $entityId, 'POST', $payloadJson, $createdAt, 'Pending', 0, NULL, 'Mahasiswa', $ownerId, $createdAt
+            WHERE NOT EXISTS (
+                SELECT 1 FROM SyncQueueItem
+                WHERE EntityType = 'CheckIn' AND EntityId = $entityId AND OwnerType = 'Mahasiswa' AND OwnerId = $ownerId
+                    AND SyncStatus IN ('Pending', 'Failed')
+            );
+            """;
+        command.Parameters.AddWithValue("$entityId", konsultasiId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$ownerId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$payloadJson", JsonSerializer.Serialize(request, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        command.Parameters.AddWithValue("$createdAt", createdAt.ToUniversalTime().ToString("O"));
+        return await command.ExecuteNonQueryAsync() == 1;
+    }
+
+    public async Task<bool> HasQueuedCheckInAsync(int mahasiswaId, int konsultasiId)
+    {
+        await InitializeAsync();
+        await using var connection = new SqliteConnection($"Data Source={_databasePath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT EXISTS (
+                SELECT 1 FROM SyncQueueItem
+                WHERE EntityType = 'CheckIn' AND EntityId = $entityId AND OwnerType = 'Mahasiswa' AND OwnerId = $ownerId
+                    AND SyncStatus IN ('Pending', 'Failed')
+            );
+            """;
+        command.Parameters.AddWithValue("$entityId", konsultasiId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$ownerId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return Convert.ToInt32(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) != 0;
+    }
+
     public Task SaveJadwalSnapshotAsync<T>(string ownerType, string ownerId, T data, DateTimeOffset cachedAtUtc) =>
         SaveSnapshotAsync("CachedJadwal", "JadwalKonsultasiId", ownerType, ownerId, data, cachedAtUtc);
 
@@ -254,6 +295,16 @@ public sealed class LocalDatabase
             );
             CREATE INDEX IF NOT EXISTS IX_SyncQueueItem_Status_CreatedAt
                 ON SyncQueueItem (SyncStatus, CreatedAt);
+            DELETE FROM SyncQueueItem
+            WHERE EntityType = 'CheckIn' AND SyncStatus IN ('Pending', 'Failed')
+                AND LocalId NOT IN (
+                    SELECT MIN(LocalId) FROM SyncQueueItem
+                    WHERE EntityType = 'CheckIn' AND SyncStatus IN ('Pending', 'Failed')
+                    GROUP BY OwnerType, OwnerId, EntityId
+                );
+            CREATE UNIQUE INDEX IF NOT EXISTS UX_SyncQueueItem_CheckIn_Unresolved
+                ON SyncQueueItem (OwnerType, OwnerId, EntityId)
+                WHERE EntityType = 'CheckIn' AND SyncStatus IN ('Pending', 'Failed');
             """;
 
         await using var command = connection.CreateCommand();

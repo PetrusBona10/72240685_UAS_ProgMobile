@@ -1,6 +1,8 @@
 @page "/mhs/checkin/{Id:int}"
 @inject IUserContext UserContext
 @inject IKonsultasiService KonsultasiService
+@inject IOfflineDataService OfflineDataService
+@inject IConnectivityService ConnectivityService
 @inject ILocationService LocationService
 @inject ToastService ToastService
 @inject NavigationManager Navigation
@@ -16,19 +18,37 @@
 {
     <section class="preview-section" aria-label="Memuat konsultasi"><LoadingState Count="2" /></section>
 }
-else if (_loadError is not null)
+else if (_isFromCache)
+{
+    <OfflineBanner IsFromCache="true" CachedAtUtc="@_cachedAtUtc" OnRetry="LoadAsync" />
+}
+@if (_isQueued)
+{
+    <section class="card offline-action-notice" role="status">Check-in menunggu sinkronisasi.</section>
+}
+@if (!_isLoading && _loadError is not null && _isFromCache)
+{
+    <OfflineBanner CacheUnavailable="true" OnRetry="LoadAsync" />
+}
+@if (!_isLoading && _loadError is not null && !_isFromCache)
 {
     <section class="preview-section">
         <ErrorState Title="Konsultasi tidak dapat dimuat" Message="@_loadError" OnRetry="LoadAsync" />
     </section>
 }
-else if (_consultation is not null)
+@if (!_isLoading && _loadError is null && _consultation is not null)
 {
-    <JadwalInfoCard Title="@_consultation.Topik" Tanggal="_consultation.Tanggal" JamMulai="_consultation.JamMulai"
-                    JamSelesai="_consultation.JamSelesai" Metode="@_consultation.Metode" Lokasi="@_consultation.Lokasi"
+    <JadwalInfoCard Title="@_consultation.Topik" Tanggal="@_consultation.Tanggal" JamMulai="@_consultation.JamMulai"
+                    JamSelesai="@_consultation.JamSelesai" Metode="@_consultation.Metode" Lokasi="@_consultation.Lokasi"
                     Keterangan="@($"Dosen wali: {_consultation.NamaDosen}")" Status="@_consultation.StatusKonsultasi" />
 
-    @if (CanCheckIn)
+    @if (CanCheckIn && _isQueued)
+    {
+        <div class="checkin-actions">
+            <button class="btn btn-primary" type="button" disabled>Check-in menunggu sinkronisasi</button>
+        </div>
+    }
+    else if (CanCheckIn)
     {
         <section class="checkin-explanation">
             <span class="checkin-explanation__icon" aria-hidden="true">⌖</span>
@@ -130,7 +150,10 @@ else if (_consultation is not null)
     private CheckInRequest? _pendingCheckInRequest;
     private bool _isLoading = true;
     private bool _isBusy;
+    private bool _isFromCache;
+    private bool _isQueued;
     private bool _permissionDenied;
+    private DateTimeOffset? _cachedAtUtc;
     private string _busyLabel = "Mengambil lokasi...";
     private string? _loadError;
     private string? _locationError;
@@ -168,6 +191,10 @@ else if (_consultation is not null)
     {
         _isLoading = true;
         _loadError = null;
+        _consultation = null;
+        _isFromCache = false;
+        _isQueued = false;
+        _cachedAtUtc = null;
         if (UserContext.ActiveUserType != "Mahasiswa" || UserContext.ActiveMahasiswaId is null)
         {
             Navigation.NavigateTo("/pilih-pengguna", replace: true);
@@ -175,10 +202,15 @@ else if (_consultation is not null)
             return;
         }
 
-        var result = await KonsultasiService.GetByIdAsync(Id);
-        if (result.Success && result.Data?.MahasiswaId == UserContext.ActiveMahasiswaId.Value)
+        var mahasiswaId = UserContext.ActiveMahasiswaId.Value;
+        var result = await OfflineDataService.GetKonsultasiDetailMahasiswaAsync(mahasiswaId, Id);
+        if (result.Success && result.Data?.MahasiswaId == mahasiswaId)
         {
             _consultation = result.Data;
+            _isFromCache = result.IsFromCache;
+            _cachedAtUtc = result.CachedAtUtc;
+            var queued = await OfflineDataService.HasQueuedCheckInAsync(mahasiswaId, result.Data.KonsultasiId);
+            _isQueued = queued.Success && queued.Data;
         }
         else
         {
@@ -213,6 +245,7 @@ else if (_consultation is not null)
             return;
         }
 
+        var checkInTime = DateTimeOffset.Now;
         _location = locationResult;
         if (locationResult.Accuracy is not > 0)
         {
@@ -220,11 +253,17 @@ else if (_consultation is not null)
         }
         _pendingCheckInRequest = new CheckInRequest
         {
-            WaktuCheckIn = DateTimeOffset.Now,
+            WaktuCheckIn = checkInTime,
             Latitude = locationResult.Latitude.Value,
             Longitude = locationResult.Longitude.Value,
             AkurasiLokasi = locationResult.Accuracy is > 0 ? locationResult.Accuracy : null,
         };
+        if (!ConnectivityService.IsOnline)
+        {
+            await QueuePendingCheckInAsync();
+            return;
+        }
+
         await SendPendingCheckInAsync();
     }
 
@@ -256,6 +295,12 @@ else if (_consultation is not null)
 
         if (!response.Success)
         {
+            if (response.StatusCode >= 500 || (!response.StatusCode.HasValue && !ConnectivityService.IsOnline))
+            {
+                await QueuePendingCheckInAsync();
+                return;
+            }
+
             _submitError = response.Message;
             ToastService.ShowError("Check-in gagal", response.Message);
             return;
@@ -263,6 +308,38 @@ else if (_consultation is not null)
 
         ToastService.ShowSuccess("Check-in berhasil", response.Message);
         Navigation.NavigateTo($"/mhs/konsultasi/{_consultation.KonsultasiId}");
+    }
+
+    private async Task QueuePendingCheckInAsync()
+    {
+        if (_consultation is null || _pendingCheckInRequest is null || UserContext.ActiveMahasiswaId is not int mahasiswaId)
+        {
+            _isBusy = false;
+            return;
+        }
+
+        var result = await OfflineDataService.QueueCheckInAsync(mahasiswaId, _consultation.KonsultasiId, _pendingCheckInRequest);
+        _isBusy = false;
+        if (!result.Success)
+        {
+            _submitError = result.Message;
+            return;
+        }
+
+        if (result.Data)
+        {
+            _isQueued = true;
+            _pendingCheckInRequest = null;
+            _submitError = null;
+            ToastService.ShowWarning("Check-in menunggu sinkronisasi", "Check-in disimpan dan akan dikirim saat online");
+        }
+        else
+        {
+            _isQueued = true;
+            _pendingCheckInRequest = null;
+            _submitError = null;
+            ToastService.ShowWarning("Check-in sudah antre", "Check-in untuk konsultasi ini sudah menunggu sinkronisasi.");
+        }
     }
 
     private void OpenAppSettings()

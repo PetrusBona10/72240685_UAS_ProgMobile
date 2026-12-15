@@ -187,6 +187,31 @@ public sealed class OfflineDataService : IOfflineDataService
         }
     }
 
+    public async Task<ServiceResult<bool>> QueueCheckInAsync(int mahasiswaId, int konsultasiId, CheckInRequest request)
+    {
+        try
+        {
+            var queued = await _localDatabase.QueueCheckInAsync(mahasiswaId, konsultasiId, request, DateTimeOffset.UtcNow);
+            return ServiceResult<bool>.Ok(queued);
+        }
+        catch (Exception)
+        {
+            return ServiceResult<bool>.Fail(ServiceMessages.Unexpected);
+        }
+    }
+
+    public async Task<ServiceResult<bool>> HasQueuedCheckInAsync(int mahasiswaId, int konsultasiId)
+    {
+        try
+        {
+            return ServiceResult<bool>.Ok(await _localDatabase.HasQueuedCheckInAsync(mahasiswaId, konsultasiId));
+        }
+        catch (Exception)
+        {
+            return ServiceResult<bool>.Fail(ServiceMessages.Unexpected);
+        }
+    }
+
     private async Task<KonsultasiDraftModel> MapDraftAsync(int mahasiswaId, ConsultationDraftRecord draft)
     {
         JadwalModel? jadwal = null;
