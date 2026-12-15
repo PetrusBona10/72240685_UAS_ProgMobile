@@ -52,7 +52,7 @@ else if (_consultation is not null)
                     <div><dt>Longitude</dt><dd>@_location.Longitude!.Value.ToString("F6", System.Globalization.CultureInfo.InvariantCulture)</dd></div>
                     <div class="consultation-detail-grid__wide">
                         <dt>Akurasi</dt>
-                        <dd>@(_location.Accuracy.HasValue ? $"±{_location.Accuracy.Value.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)} meter" : "Tidak tersedia dari perangkat")</dd>
+                        <dd>@(AvailableAccuracy.HasValue ? $"±{AvailableAccuracy.Value.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)} meter" : "tidak tersedia")</dd>
                     </div>
                 </dl>
             </section>
@@ -136,6 +136,8 @@ else if (_consultation is not null)
     private string? _locationError;
     private string? _submitError;
 
+    private double? AvailableAccuracy => _location?.Accuracy is > 0 ? _location.Accuracy : null;
+
     private bool CanCheckIn => _consultation is not null
         && _consultation.StatusKonsultasi == "Disetujui"
         && _consultation.Metode == "TatapMuka"
@@ -212,7 +214,7 @@ else if (_consultation is not null)
         }
 
         _location = locationResult;
-        if (!locationResult.Accuracy.HasValue)
+        if (locationResult.Accuracy is not > 0)
         {
             ToastService.ShowWarning("Akurasi lokasi tidak tersedia", "Perangkat tidak memberikan informasi akurasi. Check-in akan dikirim dengan lokasi yang tersedia.");
         }
@@ -221,7 +223,7 @@ else if (_consultation is not null)
             WaktuCheckIn = DateTimeOffset.Now,
             Latitude = locationResult.Latitude.Value,
             Longitude = locationResult.Longitude.Value,
-            AkurasiLokasi = locationResult.Accuracy,
+            AkurasiLokasi = locationResult.Accuracy is > 0 ? locationResult.Accuracy : null,
         };
         await SendPendingCheckInAsync();
     }
