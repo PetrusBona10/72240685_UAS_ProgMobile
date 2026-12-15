@@ -40,7 +40,7 @@ else
     @if (FilteredConsultations.Count == 0)
     {
         <section class="preview-section">
-            <EmptyState Title="Tidak ada permohonan" Message="Belum ada konsultasi dengan status ini." />
+            <EmptyState Title="Tidak ada permohonan" Message="Belum ada konsultasi dengan status ini." OnRetry="LoadAsync" />
         </section>
     }
     else
@@ -48,18 +48,11 @@ else
         <section class="consultation-history-list" aria-label="Daftar permohonan konsultasi">
             @foreach (var consultation in FilteredConsultations)
             {
-                <a class="card consultation-history-card" href="@($"/dsn/permohonan/{consultation.KonsultasiId}")">
-                    <div class="consultation-history-card__top">
-                        <div class="consultation-history-card__heading">
-                            <span class="eyebrow">@FormatDate(consultation.Tanggal)</span>
-                            <strong>@consultation.JamMulai.ToString("HH:mm") WIB</strong>
-                        </div>
-                        <StatusBadge Status="@consultation.StatusKonsultasi" />
-                    </div>
-                    <h2 class="consultation-history-card__topic">@consultation.NamaMahasiswa</h2>
-                    <p class="student-home__meta">NIM @consultation.Nim · Angkatan @consultation.Angkatan · @consultation.Topik</p>
-                    <span class="consultation-history-card__link">Tinjau permohonan <span aria-hidden="true">›</span></span>
-                </a>
+                <KonsultasiCard Konsultasi="consultation"
+                                 Href="@($"/dsn/permohonan/{consultation.KonsultasiId}")"
+                                 Title="@consultation.NamaMahasiswa"
+                                 Metadata="@($"NIM {consultation.Nim} · Angkatan {consultation.Angkatan} · {consultation.Topik}")"
+                                 ActionLabel="Tinjau permohonan" />
             }
         </section>
     }
@@ -116,5 +109,4 @@ else
 
     private void SelectFilter(string? status) => SelectedStatus = status;
 
-    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMM yyyy", new System.Globalization.CultureInfo("id-ID"));
 }

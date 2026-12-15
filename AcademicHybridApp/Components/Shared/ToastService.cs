@@ -3,7 +3,8 @@ namespace AcademicHybridApp.Components.Shared
     public enum ToastType
     {
         Success,
-        Error
+        Error,
+        Warning
     }
 
     public sealed class ToastMessage
@@ -43,6 +44,11 @@ namespace AcademicHybridApp.Components.Shared
         public void ShowError(string title, string message)
         {
             Add(ToastType.Error, title, message);
+        }
+
+        public void ShowWarning(string title, string message)
+        {
+            Add(ToastType.Warning, title, message);
         }
 
         public void Remove(Guid id)

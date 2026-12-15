@@ -165,7 +165,7 @@ try {
     )
     $navText = Get-Content -LiteralPath $navPath -Raw
     $routeText = ($routePages | ForEach-Object { Get-Content -LiteralPath $_ -Raw }) -join "`n"
-    $routingPassed = $navText.Contains('href="dosen"') -and $navText.Contains('href="mahasiswa"') -and $routeText -match '@page'
+    $routingPassed = $navText.Contains('new("/dosen"') -and $navText.Contains('new("/mahasiswa"') -and $routeText -match '@page'
     Record-Scenario 'T07 navigasi bottom nav dan routing' 'route Beranda/Dosen/Mahasiswa tersedia' $routingPassed
     if (-not $routingPassed) { throw 'T07 navigasi atau deklarasi route tidak ditemukan.' }
     $siteCss = Get-Content -LiteralPath (Join-Path $projectRoot 'AcademicHybridApp/wwwroot/css/site.css') -Raw

@@ -25,6 +25,12 @@
             @ChildContent
         </div>
     }
+    @if (OnRetry.HasDelegate)
+    {
+        <button class="btn btn-ghost btn--sm" type="button" disabled="@_isRetrying" @onclick="RetryAsync">
+            @(_isRetrying ? "Memuat..." : "Coba Lagi")
+        </button>
+    }
 </div>
 
 @code {
@@ -39,4 +45,27 @@
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public EventCallback OnRetry { get; set; }
+
+    private bool _isRetrying;
+
+    private async Task RetryAsync()
+    {
+        if (_isRetrying)
+        {
+            return;
+        }
+
+        _isRetrying = true;
+        try
+        {
+            await OnRetry.InvokeAsync();
+        }
+        finally
+        {
+            _isRetrying = false;
+        }
+    }
 }

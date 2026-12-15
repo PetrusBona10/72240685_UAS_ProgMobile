@@ -14,7 +14,9 @@
     <p class="error-state__text">@Message</p>
     @if (OnRetry.HasDelegate)
     {
-        <button class="btn btn-primary btn--sm" type="button" @onclick="RetryAsync">Coba Lagi</button>
+        <button class="btn btn-primary btn--sm" type="button" disabled="@_isRetrying" @onclick="RetryAsync">
+            @(_isRetrying ? "Memuat..." : "Coba Lagi")
+        </button>
     }
 </div>
 
@@ -28,8 +30,23 @@
     [Parameter]
     public EventCallback OnRetry { get; set; }
 
+    private bool _isRetrying;
+
     private async Task RetryAsync()
     {
-        await OnRetry.InvokeAsync();
+        if (_isRetrying)
+        {
+            return;
+        }
+
+        _isRetrying = true;
+        try
+        {
+            await OnRetry.InvokeAsync();
+        }
+        finally
+        {
+            _isRetrying = false;
+        }
     }
 }

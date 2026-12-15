@@ -968,6 +968,15 @@ textarea.form-control {
     color: var(--danger);
 }
 
+.toast--warning {
+    border-left-color: var(--amber);
+}
+
+.toast--warning .toast__icon {
+    background: var(--amber-soft);
+    color: #805315;
+}
+
 .fab {
     position: fixed;
     right: max(20px, calc((100vw - var(--content-max)) / 2 + 20px));
@@ -1474,6 +1483,7 @@ textarea.form-control {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    flex-wrap: wrap;
 }
 
 .schedule-card {
@@ -1481,6 +1491,11 @@ textarea.form-control {
     flex-direction: column;
     gap: 12px;
     padding: 18px;
+}
+
+.schedule-card--compact {
+    gap: 8px;
+    padding: 16px;
 }
 
 .schedule-card__time {
@@ -1520,11 +1535,6 @@ textarea.form-control {
     color: var(--ink);
     font-size: 0.8125rem;
     font-weight: 700;
-}
-
-.schedule-card__location span {
-    margin-right: 4px;
-    color: var(--teal);
 }
 
 .schedule-card__note {
@@ -1694,6 +1704,13 @@ textarea.form-control {
     color: inherit;
     text-decoration: none;
     transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.consultation-history-card,
+.schedule-card,
+.request-schedule-summary {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .consultation-history-card:hover {
@@ -1977,7 +1994,6 @@ textarea.form-control {
     font-weight: 850;
 }
 
-.checkin-summary-card,
 .checkin-location-card {
     display: flex;
     flex-direction: column;

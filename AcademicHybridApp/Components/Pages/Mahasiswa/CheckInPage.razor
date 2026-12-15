@@ -24,17 +24,9 @@ else if (_loadError is not null)
 }
 else if (_consultation is not null)
 {
-    <article class="card checkin-summary-card">
-        <div class="consultation-detail-card__statusline">
-            <div>
-                <p class="eyebrow">@FormatDate(_consultation.Tanggal) · @_consultation.JamMulai.ToString("HH:mm") WIB</p>
-                <h2 class="section-title">@_consultation.Topik</h2>
-            </div>
-            <StatusBadge Status="@_consultation.StatusKonsultasi" />
-        </div>
-        <p class="student-home__meta">Dosen wali: @_consultation.NamaDosen · @_consultation.Lokasi</p>
-        <p class="student-home__meta">Metode: @_consultation.Metode</p>
-    </article>
+    <JadwalInfoCard Title="@_consultation.Topik" Tanggal="_consultation.Tanggal" JamMulai="_consultation.JamMulai"
+                    JamSelesai="_consultation.JamSelesai" Metode="_consultation.Metode" Lokasi="_consultation.Lokasi"
+                    Keterangan="@($"Dosen wali: {_consultation.NamaDosen}")" Status="_consultation.StatusKonsultasi" />
 
     @if (CanCheckIn)
     {
@@ -173,6 +165,10 @@ else if (_consultation is not null)
         }
 
         _location = locationResult;
+        if (!locationResult.Accuracy.HasValue)
+        {
+            ToastService.ShowWarning("Akurasi lokasi tidak tersedia", "Perangkat tidak memberikan informasi akurasi. Check-in akan dikirim dengan lokasi yang tersedia.");
+        }
         _busyLabel = "Mengirim check-in...";
         await InvokeAsync(StateHasChanged);
 

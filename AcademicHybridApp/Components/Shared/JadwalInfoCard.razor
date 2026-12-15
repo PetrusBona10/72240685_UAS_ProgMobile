@@ -1,0 +1,33 @@
+@namespace AcademicHybridApp.Components.Shared
+
+<article class="card request-schedule-summary">
+    <div class="schedule-card__top">
+        <div>
+            <p class="eyebrow">@Title</p>
+            <h2 class="section-title">@FormatDate(Tanggal)</h2>
+        </div>
+        <span class="method-badge @(Metode == "Online" ? "method-badge--online" : "method-badge--onsite")">@Metode</span>
+        @if (!string.IsNullOrWhiteSpace(Status))
+        {
+            <StatusBadge Status="@Status" />
+        }
+    </div>
+    <p class="schedule-card__time">@JamMulai.ToString("HH:mm")–@JamSelesai.ToString("HH:mm") WIB</p>
+    <p class="schedule-card__location">@Lokasi</p>
+    @if (!string.IsNullOrWhiteSpace(Keterangan))
+    {
+        <p class="schedule-card__note">@Keterangan</p>
+    }
+</article>
+
+@code {
+    [Parameter] public string Title { get; set; } = "Ringkasan jadwal";
+    [Parameter] public DateOnly Tanggal { get; set; }
+    [Parameter] public TimeOnly JamMulai { get; set; }
+    [Parameter] public TimeOnly JamSelesai { get; set; }
+    [Parameter] public string Metode { get; set; } = string.Empty;
+    [Parameter] public string Lokasi { get; set; } = string.Empty;
+    [Parameter] public string? Keterangan { get; set; }
+    [Parameter] public string? Status { get; set; }
+    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
+}

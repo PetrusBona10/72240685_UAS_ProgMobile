@@ -144,7 +144,12 @@
 
     private static string TypeClass(ToastType type)
     {
-        return type == ToastType.Success ? "toast--success" : "toast--danger";
+        return type switch
+        {
+            ToastType.Success => "toast--success",
+            ToastType.Warning => "toast--warning",
+            _ => "toast--danger"
+        };
     }
 
     public void Dispose()

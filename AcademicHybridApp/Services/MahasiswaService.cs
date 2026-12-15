@@ -50,11 +50,11 @@ namespace AcademicHybridApp.Services
 
             try
             {
-                var response = await HttpClient.GetAsync(url);
+                using var response = await HttpClient.GetAsync(url);
                 if (!response.IsSuccessStatusCode)
                 {
-                var errorMessage = await ApiErrorReader.ReadMessageAsync(response);
-                return ServiceResult<List<MahasiswaModel>>.Fail(errorMessage);
+                    var errorMessage = await ApiErrorReader.ReadMessageAsync(response);
+                    return ServiceResult<List<MahasiswaModel>>.Fail(errorMessage, (int)response.StatusCode);
                 }
 
                 var data = await response.Content.ReadFromJsonAsync<List<MahasiswaModel>>() ?? new List<MahasiswaModel>();
@@ -73,9 +73,25 @@ namespace AcademicHybridApp.Services
                 result.TotalCount = totalCount;
                 return result;
             }
-            catch (Exception ex)
+            catch (OperationCanceledException)
             {
-                return ServiceResult<List<MahasiswaModel>>.Fail(ex.Message, null);
+                return ServiceResult<List<MahasiswaModel>>.Fail(ServiceMessages.Timeout);
+            }
+            catch (HttpRequestException)
+            {
+                return ServiceResult<List<MahasiswaModel>>.Fail(ServiceMessages.ConnectionFailed);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return ServiceResult<List<MahasiswaModel>>.Fail(ServiceMessages.InvalidResponse);
+            }
+            catch (NotSupportedException)
+            {
+                return ServiceResult<List<MahasiswaModel>>.Fail(ServiceMessages.InvalidResponse);
+            }
+            catch (Exception)
+            {
+                return ServiceResult<List<MahasiswaModel>>.Fail(ServiceMessages.Unexpected);
             }
         }
 

@@ -42,21 +42,8 @@ else if (_jadwal.StatusJadwal != "Tersedia")
 }
 else
 {
-    <article class="card request-schedule-summary">
-        <div class="schedule-card__top">
-            <div>
-                <p class="eyebrow">Ringkasan jadwal</p>
-                <h2 class="section-title">@FormatDate(_jadwal.Tanggal)</h2>
-            </div>
-            <span class="method-badge @(_jadwal.Metode == "Online" ? "method-badge--online" : "method-badge--onsite")">@_jadwal.Metode</span>
-        </div>
-        <p class="schedule-card__time">@_jadwal.JamMulai.ToString("HH:mm")–@_jadwal.JamSelesai.ToString("HH:mm") WIB</p>
-        <p class="schedule-card__location">@_jadwal.Lokasi</p>
-        @if (!string.IsNullOrWhiteSpace(_jadwal.Keterangan))
-        {
-            <p class="schedule-card__note">@_jadwal.Keterangan</p>
-        }
-    </article>
+    <JadwalInfoCard Tanggal="_jadwal.Tanggal" JamMulai="_jadwal.JamMulai" JamSelesai="_jadwal.JamSelesai"
+                    Metode="_jadwal.Metode" Lokasi="_jadwal.Lokasi" Keterangan="_jadwal.Keterangan" />
 
     @if (_submitError is not null)
     {
@@ -70,7 +57,7 @@ else
         <ValidationSummary class="validation-summary" />
         <div class="form-field">
             <label class="form-label" for="request-topic">Topik konsultasi</label>
-            <InputText id="request-topic" class="form-control" maxlength="150" @bind-Value="_form.Topik" @bind-Value:event="oninput" placeholder="Contoh: Diskusi rencana penelitian" />
+            <InputText id="request-topic" class="form-control" maxlength="150" @bind-Value="_form.Topik" @bind-Value:event="oninput" disabled="@_isSubmitting" placeholder="Contoh: Diskusi rencana penelitian" />
             <div class="request-form__meta">
                 <ValidationMessage For="@(() => _form.Topik)" />
                 <span>@_form.Topik.Length/150</span>
@@ -78,7 +65,7 @@ else
         </div>
         <div class="form-field">
             <label class="form-label" for="request-description">Deskripsi</label>
-            <InputTextArea id="request-description" class="form-control request-form__textarea" maxlength="1000" @bind-Value="_form.Deskripsi" @bind-Value:event="oninput" placeholder="Jelaskan hal yang ingin dikonsultasikan." />
+            <InputTextArea id="request-description" class="form-control request-form__textarea" maxlength="1000" @bind-Value="_form.Deskripsi" @bind-Value:event="oninput" disabled="@_isSubmitting" placeholder="Jelaskan hal yang ingin dikonsultasikan." />
             <div class="request-form__meta">
                 <ValidationMessage For="@(() => _form.Deskripsi)" />
                 <span>@_form.Deskripsi.Length/1000</span>
@@ -195,5 +182,4 @@ else
         _submitError = result.Message;
     }
 
-    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
 }

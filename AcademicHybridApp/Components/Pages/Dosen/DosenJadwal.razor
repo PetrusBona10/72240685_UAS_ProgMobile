@@ -23,8 +23,8 @@ else if (_errorMessage is not null)
 else if (_jadwal.Count == 0)
 {
     <section class="preview-section">
-        <EmptyState Title="Belum ada jadwal konsultasi" Message="Buat jadwal agar mahasiswa dapat memilih waktu konsultasi.">
-            <button class="btn btn-primary btn--sm" type="button" @onclick="GoToAdd">Tambah jadwal</button>
+        <EmptyState Title="Belum ada jadwal konsultasi" Message="Buat jadwal agar mahasiswa dapat memilih waktu konsultasi." OnRetry="LoadAsync">
+            <button class="btn btn-primary btn--sm" type="button" disabled="@_isBusy" @onclick="GoToAdd">Tambah jadwal</button>
         </EmptyState>
     </section>
 }
@@ -42,31 +42,12 @@ else
                     @foreach (var jadwal in group.OrderBy(item => item.JamMulai))
                     {
                         var terkunci = IsLocked(jadwal);
-                        <article class="card schedule-card">
-                            <div class="schedule-card__top">
-                                <p class="schedule-card__time">@jadwal.JamMulai.ToString("HH:mm")–@jadwal.JamSelesai.ToString("HH:mm") <span>WIB</span></p>
-                                <JadwalStatusBadge Status="@jadwal.StatusJadwal" />
-                            </div>
-                            <span class="method-badge @(jadwal.Metode == "Online" ? "method-badge--online" : "method-badge--onsite")">@jadwal.Metode</span>
-                            <p class="schedule-card__location">@jadwal.Lokasi</p>
-                            @if (!string.IsNullOrWhiteSpace(jadwal.Keterangan))
-                            {
-                                <p class="schedule-card__note">@jadwal.Keterangan</p>
-                            }
-                            @if (terkunci)
-                            {
-                                <p class="schedule-locked-note">Jadwal tidak dapat diubah atau dihapus karena sudah dipesan mahasiswa.</p>
-                            }
-                            <div class="schedule-card__footer">
-                                <span class="schedule-card__status schedule-card__status--@jadwal.StatusJadwal.ToLowerInvariant()">
-                                    @jadwal.StatusJadwal
-                                </span>
-                                <div class="schedule-card__actions">
-                                    <button class="btn btn-ghost btn--sm" type="button" disabled="@(terkunci || _isBusy)" title="@(terkunci ? "Jadwal sudah dipesan mahasiswa." : "Edit jadwal")" @onclick="() => GoToEdit(jadwal.JadwalKonsultasiId)">Edit</button>
-                                    <button class="btn btn-danger btn--sm" type="button" disabled="@(terkunci || _isBusy)" title="@(terkunci ? "Jadwal sudah dipesan mahasiswa." : "Hapus jadwal")" @onclick="() => OpenDeleteDialog(jadwal)">Hapus</button>
-                                </div>
-                            </div>
-                        </article>
+                        <JadwalCard Jadwal="jadwal" LockedMessage="@(terkunci ? "Jadwal tidak dapat diubah atau dihapus karena sudah dipesan mahasiswa." : null)">
+                            <Actions>
+                                <button class="btn btn-ghost btn--sm" type="button" disabled="@(terkunci || _isBusy)" title="@(terkunci ? "Jadwal sudah dipesan mahasiswa." : "Edit jadwal")" @onclick="() => GoToEdit(jadwal.JadwalKonsultasiId)">Edit</button>
+                                <button class="btn btn-danger btn--sm" type="button" disabled="@(terkunci || _isBusy)" title="@(terkunci ? "Jadwal sudah dipesan mahasiswa." : "Hapus jadwal")" @onclick="() => OpenDeleteDialog(jadwal)">Hapus</button>
+                            </Actions>
+                        </JadwalCard>
                     }
                 </div>
             </section>
@@ -76,7 +57,7 @@ else
 
 @if (!_isLoading && _errorMessage is null)
 {
-    <button class="fab" type="button" aria-label="Tambah jadwal konsultasi" @onclick="GoToAdd">
+    <button class="fab" type="button" aria-label="Tambah jadwal konsultasi" disabled="@_isBusy" @onclick="GoToAdd">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
             <path d="M12 5v14M5 12h14" />
         </svg>

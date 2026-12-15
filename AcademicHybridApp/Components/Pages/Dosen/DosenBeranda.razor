@@ -45,7 +45,7 @@ else
         </div>
         @if (_jadwalMendatang.Count == 0)
         {
-            <EmptyState Title="Belum ada jadwal mendatang" Message="Tambahkan jadwal konsultasi agar mahasiswa dapat mengajukan permohonan.">
+            <EmptyState Title="Belum ada jadwal mendatang" Message="Tambahkan jadwal konsultasi agar mahasiswa dapat mengajukan permohonan." OnRetry="LoadAsync">
                 <a class="btn btn-primary btn--sm" href="/dsn/jadwal/tambah">Tambah jadwal</a>
             </EmptyState>
         }
@@ -54,16 +54,7 @@ else
             <div class="schedule-list">
                 @foreach (var jadwal in _jadwalMendatang)
                 {
-                    <article class="card schedule-card">
-                        <div class="schedule-card__top">
-                            <div>
-                                <p class="eyebrow">@FormatDate(jadwal.Tanggal)</p>
-                                <p class="schedule-card__time">@jadwal.JamMulai.ToString("HH:mm")–@jadwal.JamSelesai.ToString("HH:mm") WIB</p>
-                            </div>
-                            <JadwalStatusBadge Status="@jadwal.StatusJadwal" />
-                        </div>
-                        <p class="schedule-card__location">@jadwal.Metode · @jadwal.Lokasi</p>
-                    </article>
+                    <JadwalCard Jadwal="jadwal" ShowDate="true" Compact="true" />
                 }
             </div>
         }
@@ -128,5 +119,4 @@ else
         _isLoading = false;
     }
 
-    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
 }

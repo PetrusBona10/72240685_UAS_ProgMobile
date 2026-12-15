@@ -1,0 +1,24 @@
+@namespace AcademicHybridApp.Components.Shared
+@using AcademicHybridApp.Models
+
+<a class="card consultation-history-card" href="@Href">
+    <div class="consultation-history-card__top">
+        <div class="consultation-history-card__heading">
+            <span class="eyebrow">@FormatDate(Konsultasi.Tanggal)</span>
+            <strong>@Konsultasi.JamMulai.ToString("HH:mm") WIB</strong>
+        </div>
+        <StatusBadge Status="@Konsultasi.StatusKonsultasi" />
+    </div>
+    <h2 class="consultation-history-card__topic">@Title</h2>
+    <p class="student-home__meta">@Metadata</p>
+    <span class="consultation-history-card__link">@ActionLabel <span aria-hidden="true">›</span></span>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public KonsultasiModel Konsultasi { get; set; } = default!;
+    [Parameter, EditorRequired] public string Href { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Metadata { get; set; } = string.Empty;
+    [Parameter] public string ActionLabel { get; set; } = "Lihat detail";
+    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMM yyyy", new System.Globalization.CultureInfo("id-ID"));
+}

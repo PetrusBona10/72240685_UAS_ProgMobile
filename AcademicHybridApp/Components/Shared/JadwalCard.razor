@@ -1,0 +1,61 @@
+@namespace AcademicHybridApp.Components.Shared
+@using AcademicHybridApp.Models
+
+<article class="card schedule-card @(Compact ? "schedule-card--compact" : null)">
+    <div class="schedule-card__top">
+        <div>
+            @if (ShowDate)
+            {
+                <p class="eyebrow">@FormatDate(Jadwal.Tanggal)</p>
+            }
+            <p class="schedule-card__time">@Jadwal.JamMulai.ToString("HH:mm")–@Jadwal.JamSelesai.ToString("HH:mm") <span>WIB</span></p>
+        </div>
+        @if (ShowStatus)
+        {
+            <JadwalStatusBadge Status="@Jadwal.StatusJadwal" />
+        }
+        else
+        {
+            <span class="method-badge @(Jadwal.Metode == "Online" ? "method-badge--online" : "method-badge--onsite")">@Jadwal.Metode</span>
+        }
+    </div>
+    @if (ShowStatus)
+    {
+        <span class="method-badge @(Jadwal.Metode == "Online" ? "method-badge--online" : "method-badge--onsite")">@Jadwal.Metode</span>
+    }
+    <p class="schedule-card__location">@Jadwal.Lokasi</p>
+    @if (!Compact && !string.IsNullOrWhiteSpace(Jadwal.Keterangan))
+    {
+        <p class="schedule-card__note">@Jadwal.Keterangan</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(LockedMessage))
+    {
+        <p class="schedule-locked-note">@LockedMessage</p>
+    }
+    @if (Actions is not null)
+    {
+        <div class="schedule-card__footer">
+            @if (!ShowStatus && ShowAvailableLabel)
+            {
+                <span class="schedule-card__status"><span class="schedule-card__status-dot"></span>@Jadwal.StatusJadwal</span>
+            }
+            else if (ShowStatus && !HasActions)
+            {
+                <span class="schedule-card__status schedule-card__status--@Jadwal.StatusJadwal.ToLowerInvariant()">@Jadwal.StatusJadwal</span>
+            }
+            <div class="schedule-card__actions">@Actions</div>
+        </div>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public JadwalModel Jadwal { get; set; } = default!;
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public bool ShowDate { get; set; }
+    [Parameter] public bool ShowStatus { get; set; } = true;
+    [Parameter] public bool ShowAvailableLabel { get; set; }
+    [Parameter] public string? LockedMessage { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    private bool HasActions => Actions is not null;
+    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
+}

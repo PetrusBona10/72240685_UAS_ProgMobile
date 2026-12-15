@@ -25,7 +25,7 @@ else if (_errorMessage is not null)
 else if (_jadwal.Count == 0)
 {
     <section class="preview-section">
-        <EmptyState Title="Belum ada jadwal tersedia" Message="Coba lagi nanti atau hubungi dosen wali Anda untuk informasi jadwal baru." />
+        <EmptyState Title="Belum ada jadwal tersedia" Message="Coba lagi nanti atau hubungi dosen wali Anda untuk informasi jadwal baru." OnRetry="LoadAsync" />
     </section>
 }
 else
@@ -41,24 +41,11 @@ else
                 <div class="schedule-list">
                     @foreach (var jadwal in group.OrderBy(item => item.JamMulai))
                     {
-                        <article class="card schedule-card">
-                            <div class="schedule-card__top">
-                                <p class="schedule-card__time">@jadwal.JamMulai.ToString("HH:mm")–@jadwal.JamSelesai.ToString("HH:mm") <span>WIB</span></p>
-                                <span class="method-badge @(jadwal.Metode == "Online" ? "method-badge--online" : "method-badge--onsite")">@jadwal.Metode</span>
-                            </div>
-                            <p class="schedule-card__location">
-                                <span aria-hidden="true">⌖</span>
-                                @jadwal.Lokasi
-                            </p>
-                            @if (!string.IsNullOrWhiteSpace(jadwal.Keterangan))
-                            {
-                                <p class="schedule-card__note">@jadwal.Keterangan</p>
-                            }
-                            <div class="schedule-card__footer">
-                                <span class="schedule-card__status"><span class="schedule-card__status-dot"></span>Tersedia</span>
+                        <JadwalCard Jadwal="jadwal" ShowStatus="false" ShowAvailableLabel="true">
+                            <Actions>
                                 <button class="btn btn-primary btn--sm" type="button" @onclick="() => SelectSchedule(jadwal.JadwalKonsultasiId)">Pilih</button>
-                            </div>
-                        </article>
+                            </Actions>
+                        </JadwalCard>
                     }
                 </div>
             </section>
