@@ -2021,6 +2021,26 @@ textarea.form-control {
     line-height: 1.55;
 }
 
+.checkin-window-hint {
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.5;
+}
+
+.checkin-window-warning {
+    margin-top: 10px;
+    padding: 13px 16px;
+    border-color: rgba(180, 83, 9, 0.24);
+    background: #FFF4D6;
+    color: #854D0E;
+}
+
+.checkin-window-warning p {
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
 .checkin-location-card {
     margin-top: 12px;
 }

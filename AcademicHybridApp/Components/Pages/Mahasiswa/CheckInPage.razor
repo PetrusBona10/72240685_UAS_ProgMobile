@@ -35,6 +35,14 @@ else if (_consultation is not null)
             <p>Lokasi perangkat diminta satu kali saat Anda menekan tombol check-in untuk mencatat kehadiran di konsultasi tatap muka ini.</p>
         </section>
 
+        <p class="checkin-window-hint">@($"Check-in dibuka {MinutesBeforeCheckIn} menit sebelum sampai {MinutesAfterCheckIn} menit sesudah jam mulai, pada hari konsultasi.")</p>
+        @if (IsOutsideCheckInWindow)
+        {
+            <section class="card checkin-window-warning" role="status">
+                <p>Waktu perangkat saat ini berada di luar jendela check-in. Anda tetap dapat mencoba check-in; server akan memeriksa waktu yang dikirim.</p>
+            </section>
+        }
+
         @if (_location is not null)
         {
             <section class="card checkin-location-card" aria-live="polite">
@@ -109,6 +117,11 @@ else if (_consultation is not null)
 }
 
 @code {
+    // Nilai ini mencerminkan konfigurasi backend CheckIn:MinutesBefore dan CheckIn:MinutesAfter.
+    private const int MinutesBeforeCheckIn = 30;
+    private const int MinutesAfterCheckIn = 60;
+    private static readonly TimeSpan _wibUtcOffset = TimeSpan.FromHours(7);
+
     [Parameter]
     public int Id { get; set; }
 
@@ -127,6 +140,25 @@ else if (_consultation is not null)
         && _consultation.StatusKonsultasi == "Disetujui"
         && _consultation.Metode == "TatapMuka"
         && !_consultation.WaktuCheckIn.HasValue;
+
+    private bool IsOutsideCheckInWindow
+    {
+        get
+        {
+            if (_consultation is null)
+            {
+                return false;
+            }
+
+            var nowWib = DateTimeOffset.UtcNow.ToOffset(_wibUtcOffset);
+            var todayWib = DateOnly.FromDateTime(nowWib.DateTime);
+            var start = _consultation.JamMulai.AddMinutes(-MinutesBeforeCheckIn);
+            var end = _consultation.JamMulai.AddMinutes(MinutesAfterCheckIn);
+            var currentTime = TimeOnly.FromDateTime(nowWib.DateTime);
+
+            return todayWib != _consultation.Tanggal || currentTime < start || currentTime > end;
+        }
+    }
 
     protected override Task OnParametersSetAsync() => LoadAsync();
 
