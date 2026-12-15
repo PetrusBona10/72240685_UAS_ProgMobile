@@ -66,15 +66,16 @@ public sealed class LocalDatabase
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO KonsultasiDraft (JadwalKonsultasiId, OwnerType, OwnerId, CachedAtUtc, Topik, Deskripsi)
-            VALUES ($jadwalId, 'Mahasiswa', $mahasiswaId, $updatedAtUtc, $topik, $deskripsi)
-            ON CONFLICT (OwnerType, OwnerId, JadwalKonsultasiId) DO UPDATE SET
+            INSERT INTO KonsultasiDraft (JadwalKonsultasiId, MahasiswaId, OwnerType, OwnerId, CachedAtUtc, Topik, Deskripsi)
+            VALUES ($jadwalId, $mahasiswaId, 'Mahasiswa', $mahasiswaIdText, $updatedAtUtc, $topik, $deskripsi)
+            ON CONFLICT (MahasiswaId, JadwalKonsultasiId) DO UPDATE SET
                 CachedAtUtc = excluded.CachedAtUtc,
                 Topik = excluded.Topik,
                 Deskripsi = excluded.Deskripsi;
             """;
         command.Parameters.AddWithValue("$jadwalId", jadwalKonsultasiId);
-        command.Parameters.AddWithValue("$mahasiswaId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$mahasiswaId", mahasiswaId);
+        command.Parameters.AddWithValue("$mahasiswaIdText", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         command.Parameters.AddWithValue("$updatedAtUtc", updatedAtUtc.ToUniversalTime().ToString("O"));
         command.Parameters.AddWithValue("$topik", topik);
         command.Parameters.AddWithValue("$deskripsi", deskripsi);
@@ -90,10 +91,10 @@ public sealed class LocalDatabase
         command.CommandText = """
             SELECT JadwalKonsultasiId, CachedAtUtc, Topik, Deskripsi
             FROM KonsultasiDraft
-            WHERE OwnerType = 'Mahasiswa' AND OwnerId = $mahasiswaId AND JadwalKonsultasiId = $jadwalId
+            WHERE MahasiswaId = $mahasiswaId AND JadwalKonsultasiId = $jadwalId
             LIMIT 1;
             """;
-        command.Parameters.AddWithValue("$mahasiswaId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$mahasiswaId", mahasiswaId);
         command.Parameters.AddWithValue("$jadwalId", jadwalKonsultasiId);
         await using var reader = await command.ExecuteReaderAsync();
         return await reader.ReadAsync() && DateTimeOffset.TryParse(reader.GetString(1), out var updatedAt)
@@ -110,10 +111,10 @@ public sealed class LocalDatabase
         command.CommandText = """
             SELECT JadwalKonsultasiId, CachedAtUtc, Topik, Deskripsi
             FROM KonsultasiDraft
-            WHERE OwnerType = 'Mahasiswa' AND OwnerId = $mahasiswaId
+            WHERE MahasiswaId = $mahasiswaId
             ORDER BY CachedAtUtc DESC;
             """;
-        command.Parameters.AddWithValue("$mahasiswaId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$mahasiswaId", mahasiswaId);
         var drafts = new List<ConsultationDraftRecord>();
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
@@ -133,8 +134,8 @@ public sealed class LocalDatabase
         await using var connection = new SqliteConnection($"Data Source={_databasePath}");
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM KonsultasiDraft WHERE OwnerType = 'Mahasiswa' AND OwnerId = $mahasiswaId AND JadwalKonsultasiId = $jadwalId;";
-        command.Parameters.AddWithValue("$mahasiswaId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        command.CommandText = "DELETE FROM KonsultasiDraft WHERE MahasiswaId = $mahasiswaId AND JadwalKonsultasiId = $jadwalId;";
+        command.Parameters.AddWithValue("$mahasiswaId", mahasiswaId);
         command.Parameters.AddWithValue("$jadwalId", jadwalKonsultasiId);
         await command.ExecuteNonQueryAsync();
     }
@@ -230,15 +231,13 @@ public sealed class LocalDatabase
             CREATE TABLE IF NOT EXISTS KonsultasiDraft (
                 LocalId INTEGER PRIMARY KEY AUTOINCREMENT,
                 JadwalKonsultasiId INTEGER NOT NULL,
+                MahasiswaId INTEGER NOT NULL,
                 OwnerType TEXT NOT NULL,
                 OwnerId TEXT NOT NULL,
                 CachedAtUtc TEXT NOT NULL,
                 Topik TEXT NOT NULL,
                 Deskripsi TEXT NOT NULL
             );
-            CREATE UNIQUE INDEX IF NOT EXISTS UX_KonsultasiDraft_Owner_Schedule
-                ON KonsultasiDraft (OwnerType, OwnerId, JadwalKonsultasiId);
-
             CREATE TABLE IF NOT EXISTS SyncQueueItem (
                 LocalId INTEGER PRIMARY KEY AUTOINCREMENT,
                 EntityType TEXT NOT NULL,
@@ -260,6 +259,59 @@ public sealed class LocalDatabase
         await using var command = connection.CreateCommand();
         command.CommandText = schema;
         await command.ExecuteNonQueryAsync();
+        await EnsureKonsultasiDraftKeyAsync(connection);
+    }
+
+    private static async Task EnsureKonsultasiDraftKeyAsync(SqliteConnection connection)
+    {
+        var hasMahasiswaId = false;
+        await using (var columnsCommand = connection.CreateCommand())
+        {
+            columnsCommand.CommandText = "PRAGMA table_info(KonsultasiDraft);";
+            await using var reader = await columnsCommand.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                if (string.Equals(reader.GetString(1), "MahasiswaId", StringComparison.OrdinalIgnoreCase))
+                {
+                    hasMahasiswaId = true;
+                    break;
+                }
+            }
+        }
+
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using var command = connection.CreateCommand();
+        command.Transaction = (SqliteTransaction)transaction;
+        if (!hasMahasiswaId)
+        {
+            command.CommandText = "ALTER TABLE KonsultasiDraft ADD COLUMN MahasiswaId INTEGER;";
+            await command.ExecuteNonQueryAsync();
+        }
+
+        command.CommandText = """
+            UPDATE KonsultasiDraft
+            SET MahasiswaId = CAST(OwnerId AS INTEGER)
+            WHERE MahasiswaId IS NULL AND OwnerType = 'Mahasiswa'
+                AND OwnerId <> '' AND OwnerId NOT GLOB '*[^0-9]*';
+            """;
+        await command.ExecuteNonQueryAsync();
+
+        command.CommandText = """
+            DELETE FROM KonsultasiDraft
+            WHERE MahasiswaId IS NULL OR JadwalKonsultasiId <= 0
+                OR EXISTS (
+                    SELECT 1 FROM KonsultasiDraft AS newer
+                    WHERE newer.MahasiswaId = KonsultasiDraft.MahasiswaId
+                        AND newer.JadwalKonsultasiId = KonsultasiDraft.JadwalKonsultasiId
+                        AND (newer.CachedAtUtc > KonsultasiDraft.CachedAtUtc
+                            OR (newer.CachedAtUtc = KonsultasiDraft.CachedAtUtc AND newer.LocalId > KonsultasiDraft.LocalId))
+                );
+            DROP INDEX IF EXISTS UX_KonsultasiDraft_Owner_Schedule;
+            CREATE UNIQUE INDEX IF NOT EXISTS UX_KonsultasiDraft_Mahasiswa_Schedule
+                ON KonsultasiDraft (MahasiswaId, JadwalKonsultasiId);
+            """;
+        await command.ExecuteNonQueryAsync();
+        await transaction.CommitAsync();
     }
 }
 

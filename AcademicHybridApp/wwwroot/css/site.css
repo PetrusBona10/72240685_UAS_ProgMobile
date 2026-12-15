@@ -1243,12 +1243,19 @@ textarea.form-control {
 }
 
 .draft-restored-notice,
-.draft-saved-notice {
+.draft-saved-notice,
+.draft-save-status {
     margin: 0 0 14px;
     padding: 10px 12px;
     border-radius: var(--radius-md);
     background: rgba(35, 108, 86, 0.1);
     color: var(--color-forest, #236C56);
+    font-size: 0.8125rem;
+}
+
+.draft-save-error {
+    margin: 0 0 14px;
+    color: #9F3328;
     font-size: 0.8125rem;
 }
 
