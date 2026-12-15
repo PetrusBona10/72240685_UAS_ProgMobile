@@ -1,5 +1,4 @@
 @page "/mhs"
-@page "/mhs/sinkron"
 @page "/dsn"
 @inject NavigationManager Navigation
 
@@ -25,7 +24,6 @@
 
     private string Title => Path switch
     {
-        "/mhs/sinkron" => "Sinkronisasi",
         _ => "Beranda",
     };
 
