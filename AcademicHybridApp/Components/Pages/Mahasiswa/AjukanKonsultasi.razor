@@ -81,7 +81,7 @@ else
         </div>
         <div class="form-field">
             <label class="form-label" for="request-description">Deskripsi</label>
-            <InputTextArea id="request-description" class="form-control request-form__textarea" Value="@_form.Deskripsi" ValueChanged="OnDescriptionChangedAsync" ValueExpression="@(() => _form.Deskripsi)" @oninput="OnDescriptionInput" disabled="@_isSubmitting" placeholder="Jelaskan hal yang ingin dikonsultasikan." />
+            <textarea id="request-description" class="form-control request-form__textarea" maxlength="1000" value="@_form.Deskripsi" @oninput="OnDescriptionInput" disabled="@_isSubmitting" placeholder="Jelaskan hal yang ingin dikonsultasikan."></textarea>
             <div class="request-form__meta"><ValidationMessage For="@(() => _form.Deskripsi)" /><span>@_form.Deskripsi.Length/1000</span></div>
         </div>
         <div class="request-form__actions">
