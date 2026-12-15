@@ -6,7 +6,7 @@ public class KonsultasiService : ApiServiceBase, IKonsultasiService
 {
     private const string BasePath = "api/konsultasi";
 
-    public KonsultasiService(HttpClient httpClient) : base(httpClient)
+    public KonsultasiService(HttpClient httpClient, IConnectivityService connectivityService) : base(httpClient, connectivityService)
     {
     }
 

@@ -6,8 +6,8 @@ namespace AcademicHybridApp.Services
     {
         private const string BasePath = "api/dosen";
 
-        public DosenService(HttpClient httpClient)
-            : base(httpClient)
+        public DosenService(HttpClient httpClient, IConnectivityService connectivityService)
+            : base(httpClient, connectivityService)
         {
         }
 

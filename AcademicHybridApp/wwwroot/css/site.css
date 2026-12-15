@@ -1184,6 +1184,36 @@ textarea.form-control {
     gap: 8px;
 }
 
+.connectivity-indicator {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    min-width: max-content;
+}
+
+.connectivity-indicator__status {
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-weight: 800;
+}
+
+.connectivity-indicator__status--online {
+    background: var(--teal-soft);
+    color: var(--teal);
+}
+
+.connectivity-indicator__status--offline {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.connectivity-indicator__sync {
+    color: var(--muted);
+    font-size: 0.625rem;
+}
+
 .active-user__chip {
     display: inline-flex;
     align-items: center;
@@ -2136,9 +2166,18 @@ textarea.form-control {
 
 @media (max-width: 480px) {
     .app-header__inner {
+        flex-wrap: wrap;
         gap: 8px;
         padding-right: 12px;
         padding-left: 12px;
+    }
+
+    .connectivity-indicator {
+        order: 3;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
     }
 
     .app-brand__mark {

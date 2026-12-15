@@ -24,6 +24,14 @@
 - Semua error API harus berupa JSON dengan bentuk `{ "message": "..." }`.
 - Validasi wajib dilakukan di backend.
 
+## Aturan offline
+- Status offline ditentukan oleh hasil pemanggilan API, bukan hanya status `Connectivity` perangkat.
+- Data lokal tidak pernah menggantikan server sebagai sumber kebenaran.
+- Aksi yang membutuhkan data terbaru harus dinonaktifkan saat offline.
+- Hanya draft pengajuan konsultasi dan pending check-in yang boleh disinkronkan.
+- Item dengan `SyncStatus` `Synced` tidak pernah dikirim ulang.
+- Semua akses SQLite lokal hanya melalui satu kelas `Services/Local/LocalDatabase`.
+
 ## Alur Kerja
 - Setelah setiap langkah perubahan, build API, Windows, dan Android:
   - `dotnet build AcademicApi/AcademicApi.csproj`

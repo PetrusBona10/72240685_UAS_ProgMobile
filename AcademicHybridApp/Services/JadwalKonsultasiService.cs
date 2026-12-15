@@ -6,7 +6,7 @@ public class JadwalKonsultasiService : ApiServiceBase, IJadwalKonsultasiService
 {
     private const string BasePath = "api/jadwal-konsultasi";
 
-    public JadwalKonsultasiService(HttpClient httpClient) : base(httpClient)
+    public JadwalKonsultasiService(HttpClient httpClient, IConnectivityService connectivityService) : base(httpClient, connectivityService)
     {
     }
 

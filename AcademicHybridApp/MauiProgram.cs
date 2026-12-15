@@ -1,5 +1,6 @@
 ﻿using AcademicHybridApp.Components.Shared;
 using AcademicHybridApp.Services;
+using AcademicHybridApp.Services.Local;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -16,6 +17,13 @@ public static class MauiProgram
 		builder.Services.AddScoped<ToastService>();
 		builder.Services.AddSingleton<IUserContext, UserContext>();
 		builder.Services.AddSingleton<ILocationService, LocationService>();
+		builder.Services.AddSingleton<LocalDatabase>();
+		builder.Services.AddHttpClient("ConnectivityHealth", client =>
+		{
+			client.BaseAddress = new Uri(ApiConfig.BaseAddress);
+			client.Timeout = TimeSpan.FromSeconds(3);
+		});
+		builder.Services.AddSingleton<IConnectivityService, ConnectivityService>();
 
 		builder.Services.AddHttpClient<IDosenService, DosenService>(client =>
 		{

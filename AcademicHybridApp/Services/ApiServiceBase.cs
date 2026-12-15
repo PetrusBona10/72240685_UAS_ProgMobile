@@ -7,13 +7,17 @@ namespace AcademicHybridApp.Services
     public abstract class ApiServiceBase
     {
         private readonly HttpClient _httpClient;
+        private readonly IConnectivityService _connectivityService;
 
         protected HttpClient HttpClient => _httpClient;
 
-        protected ApiServiceBase(HttpClient httpClient)
+        protected ApiServiceBase(HttpClient httpClient, IConnectivityService connectivityService)
         {
             _httpClient = httpClient;
+            _connectivityService = connectivityService;
         }
+
+        protected IConnectivityService ConnectivityService => _connectivityService;
 
         protected Task<ServiceResult<List<T>>> GetListAsync<T>(string path)
         {
@@ -95,6 +99,7 @@ namespace AcademicHybridApp.Services
             try
             {
                 using var response = await send();
+                _connectivityService.ReportApiResponse(responseReceived: true);
 
                 if (!response.IsSuccessStatusCode)
                 {
@@ -105,10 +110,12 @@ namespace AcademicHybridApp.Services
             }
             catch (OperationCanceledException)
             {
+                _connectivityService.ReportApiResponse(responseReceived: false);
                 return ServiceResult<T>.Fail(ServiceMessages.Timeout);
             }
             catch (HttpRequestException)
             {
+                _connectivityService.ReportApiResponse(responseReceived: false);
                 return ServiceResult<T>.Fail(ServiceMessages.ConnectionFailed);
             }
             catch (JsonException)
@@ -132,6 +139,7 @@ namespace AcademicHybridApp.Services
             try
             {
                 using var response = await send();
+                _connectivityService.ReportApiResponse(responseReceived: true);
 
                 if (!response.IsSuccessStatusCode)
                 {
@@ -142,10 +150,12 @@ namespace AcademicHybridApp.Services
             }
             catch (OperationCanceledException)
             {
+                _connectivityService.ReportApiResponse(responseReceived: false);
                 return ServiceResult.Fail(ServiceMessages.Timeout);
             }
             catch (HttpRequestException)
             {
+                _connectivityService.ReportApiResponse(responseReceived: false);
                 return ServiceResult.Fail(ServiceMessages.ConnectionFailed);
             }
             catch (JsonException)

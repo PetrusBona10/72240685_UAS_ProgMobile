@@ -7,8 +7,8 @@ namespace AcademicHybridApp.Services
     {
         private const string BasePath = "api/mahasiswa";
 
-        public MahasiswaService(HttpClient httpClient)
-            : base(httpClient)
+        public MahasiswaService(HttpClient httpClient, IConnectivityService connectivityService)
+            : base(httpClient, connectivityService)
         {
         }
 
@@ -51,6 +51,7 @@ namespace AcademicHybridApp.Services
             try
             {
                 using var response = await HttpClient.GetAsync(url);
+                ConnectivityService.ReportApiResponse(responseReceived: true);
                 if (!response.IsSuccessStatusCode)
                 {
                     var errorMessage = await ApiErrorReader.ReadMessageAsync(response);
@@ -75,10 +76,12 @@ namespace AcademicHybridApp.Services
             }
             catch (OperationCanceledException)
             {
+                ConnectivityService.ReportApiResponse(responseReceived: false);
                 return ServiceResult<List<MahasiswaModel>>.Fail(ServiceMessages.Timeout);
             }
             catch (HttpRequestException)
             {
+                ConnectivityService.ReportApiResponse(responseReceived: false);
                 return ServiceResult<List<MahasiswaModel>>.Fail(ServiceMessages.ConnectionFailed);
             }
             catch (System.Text.Json.JsonException)

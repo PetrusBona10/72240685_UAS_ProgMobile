@@ -2,6 +2,8 @@
 @implements IDisposable
 @inject IUserContext UserContext
 @inject NavigationManager Navigation
+@inject IConnectivityService ConnectivityService
+@inject AcademicHybridApp.Services.Local.LocalDatabase LocalDatabase
 
 <div class="app-shell">
     <header class="app-header">
@@ -19,6 +21,12 @@
                     <span class="app-brand__title">Sistem Informasi Akademik Sederhana</span>
                     <span class="app-brand__subtitle">Universitas</span>
                 </div>
+            </div>
+            <div class="connectivity-indicator" aria-live="polite">
+                <span class="connectivity-indicator__status @(ConnectivityService.IsOnline ? "connectivity-indicator__status--online" : "connectivity-indicator__status--offline")">
+                    @(ConnectivityService.IsOnline ? "Online" : "Mode Offline")
+                </span>
+                <span class="connectivity-indicator__sync">Sinkron terakhir: @LastSyncLabel</span>
             </div>
             @if (!string.IsNullOrWhiteSpace(UserContext.ActiveUserType))
             {
@@ -56,10 +64,42 @@
         _ => "Petugas Akademik",
     };
 
+    private string LastSyncLabel
+    {
+        get
+        {
+            var lastSync = LocalDatabase.LastSyncUtc;
+            return lastSync.HasValue
+                ? lastSync.Value.ToOffset(TimeSpan.FromHours(7)).ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.GetCultureInfo("id-ID")) + " WIB"
+                : "Belum pernah sinkron";
+        }
+    }
+
     protected override void OnInitialized()
     {
         UserContext.Changed += OnUserContextChanged;
+        ConnectivityService.Changed += OnConnectivityChanged;
         RedirectIfNoActiveUser();
+        _ = InitializeLocalStorageAndCheckConnectivityAsync();
+    }
+
+    private async Task InitializeLocalStorageAndCheckConnectivityAsync()
+    {
+        try
+        {
+            await LocalDatabase.InitializeAsync();
+        }
+        catch (Exception)
+        {
+            // Keep the app shell available if local storage cannot be initialized.
+        }
+
+        await ConnectivityService.CheckAsync();
+    }
+
+    private void OnConnectivityChanged(object? sender, EventArgs eventArgs)
+    {
+        _ = InvokeAsync(StateHasChanged);
     }
 
     private void OnUserContextChanged(object? sender, EventArgs eventArgs)
@@ -82,5 +122,6 @@
     public void Dispose()
     {
         UserContext.Changed -= OnUserContextChanged;
+        ConnectivityService.Changed -= OnConnectivityChanged;
     }
 }
