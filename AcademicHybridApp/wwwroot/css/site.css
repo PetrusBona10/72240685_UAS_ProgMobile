@@ -1601,15 +1601,6 @@ textarea.form-control {
     white-space: pre-wrap;
 }
 
-.consultation-detail-card__note {
-    padding: 12px;
-    border-radius: 14px;
-    background: var(--surface-muted);
-    color: var(--ink);
-    font-size: 0.8125rem;
-    line-height: 1.55;
-}
-
 .status-badge {
     display: inline-flex;
     width: fit-content;

@@ -31,7 +31,7 @@ else if (_consultation is not null)
             </div>
             <StatusBadge Status="@_consultation.StatusKonsultasi" />
         </div>
-        <p class="student-home__meta">@FormatDate(_consultation.Tanggal) · @_consultation.JamMulai.ToString("HH:mm") WIB · @_consultation.Metode</p>
+        <p class="student-home__meta">@DateFormat.WeekdayMonthDayYear(_consultation.Tanggal) · @DateFormat.Time(_consultation.JamMulai) WIB · @_consultation.Metode</p>
 
         @if (_consultation.StatusKonsultasi == "Disetujui")
         {
@@ -158,5 +158,4 @@ else if (_consultation is not null)
         await LoadAsync();
     }
 
-    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
 }

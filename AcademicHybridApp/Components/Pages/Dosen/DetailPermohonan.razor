@@ -44,8 +44,8 @@ else if (_consultation is not null)
         <section class="consultation-detail-section">
             <h2 class="section-title">Jadwal konsultasi</h2>
             <dl class="consultation-detail-grid">
-                <div><dt>Tanggal</dt><dd>@FormatDate(_consultation.Tanggal)</dd></div>
-                <div><dt>Waktu</dt><dd>@_consultation.JamMulai.ToString("HH:mm")–@_consultation.JamSelesai.ToString("HH:mm") WIB</dd></div>
+                <div><dt>Tanggal</dt><dd>@DateFormat.WeekdayMonthDayYear(_consultation.Tanggal)</dd></div>
+                <div><dt>Waktu</dt><dd>@DateFormat.Time(_consultation.JamMulai)–@DateFormat.Time(_consultation.JamSelesai) WIB</dd></div>
                 <div><dt>Metode</dt><dd>@_consultation.Metode</dd></div>
                 <div class="consultation-detail-grid__wide"><dt>Lokasi</dt><dd>@_consultation.Lokasi</dd></div>
             </dl>
@@ -255,5 +255,4 @@ else if (_consultation is not null)
         }
     }
 
-    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
 }

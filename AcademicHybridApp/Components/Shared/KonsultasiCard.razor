@@ -4,8 +4,8 @@
 <a class="card consultation-history-card" href="@Href">
     <div class="consultation-history-card__top">
         <div class="consultation-history-card__heading">
-            <span class="eyebrow">@FormatDate(Konsultasi.Tanggal)</span>
-            <strong>@Konsultasi.JamMulai.ToString("HH:mm") WIB</strong>
+            <span class="eyebrow">@DateFormat.WeekdayShortMonthDayYear(Konsultasi.Tanggal)</span>
+            <strong>@DateFormat.Time(Konsultasi.JamMulai) WIB</strong>
         </div>
         <StatusBadge Status="@Konsultasi.StatusKonsultasi" />
     </div>
@@ -20,5 +20,4 @@
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     [Parameter, EditorRequired] public string Metadata { get; set; } = string.Empty;
     [Parameter] public string ActionLabel { get; set; } = "Lihat detail";
-    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMM yyyy", new System.Globalization.CultureInfo("id-ID"));
 }

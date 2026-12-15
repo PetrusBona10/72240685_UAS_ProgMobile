@@ -4,7 +4,7 @@
     <div class="schedule-card__top">
         <div>
             <p class="eyebrow">@Title</p>
-            <h2 class="section-title">@FormatDate(Tanggal)</h2>
+            <h2 class="section-title">@DateFormat.WeekdayMonthDayYear(Tanggal)</h2>
         </div>
         <span class="method-badge @(Metode == "Online" ? "method-badge--online" : "method-badge--onsite")">@Metode</span>
         @if (!string.IsNullOrWhiteSpace(Status))
@@ -12,7 +12,7 @@
             <StatusBadge Status="@Status" />
         }
     </div>
-    <p class="schedule-card__time">@JamMulai.ToString("HH:mm")–@JamSelesai.ToString("HH:mm") WIB</p>
+    <p class="schedule-card__time">@DateFormat.Time(JamMulai)–@DateFormat.Time(JamSelesai) WIB</p>
     <p class="schedule-card__location">@Lokasi</p>
     @if (!string.IsNullOrWhiteSpace(Keterangan))
     {
@@ -29,5 +29,4 @@
     [Parameter] public string Lokasi { get; set; } = string.Empty;
     [Parameter] public string? Keterangan { get; set; }
     [Parameter] public string? Status { get; set; }
-    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
 }

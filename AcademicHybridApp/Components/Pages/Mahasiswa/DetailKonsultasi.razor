@@ -35,8 +35,8 @@ else if (_consultation is not null)
         <section class="consultation-detail-section" aria-labelledby="consultation-schedule-title">
             <h2 class="section-title" id="consultation-schedule-title">Jadwal konsultasi</h2>
             <dl class="consultation-detail-grid">
-                <div><dt>Tanggal</dt><dd>@FormatDate(_consultation.Tanggal)</dd></div>
-                <div><dt>Waktu</dt><dd>@_consultation.JamMulai.ToString("HH:mm")–@_consultation.JamSelesai.ToString("HH:mm") WIB</dd></div>
+                <div><dt>Tanggal</dt><dd>@DateFormat.WeekdayMonthDayYear(_consultation.Tanggal)</dd></div>
+                <div><dt>Waktu</dt><dd>@DateFormat.Time(_consultation.JamMulai)–@DateFormat.Time(_consultation.JamSelesai) WIB</dd></div>
                 <div><dt>Dosen wali</dt><dd>@_consultation.NamaDosen</dd></div>
                 <div><dt>Metode</dt><dd>@_consultation.Metode</dd></div>
                 <div class="consultation-detail-grid__wide"><dt>Lokasi</dt><dd>@_consultation.Lokasi</dd></div>
@@ -102,7 +102,7 @@ else if (_consultation is not null)
         {
             <section class="consultation-detail-note consultation-detail-note--checkin">
                 <h2>Check-in tercatat</h2>
-                <p>@FormatCheckInTime(_consultation.WaktuCheckIn.Value)</p>
+                <p>@DateFormat.CheckInWib(_consultation.WaktuCheckIn.Value)</p>
                 @if (_consultation.LatitudeCheckIn.HasValue && _consultation.LongitudeCheckIn.HasValue)
                 {
                     <p>Koordinat: @_consultation.LatitudeCheckIn.Value.ToString("F6"), @_consultation.LongitudeCheckIn.Value.ToString("F6")</p>
@@ -275,11 +275,4 @@ else if (_consultation is not null)
         }
     }
 
-    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
-
-    private static string FormatCheckInTime(DateTime value)
-    {
-        var utc = DateTime.SpecifyKind(value, DateTimeKind.Utc);
-        return $"{utc.AddHours(7):dd MMM yyyy HH:mm} WIB";
-    }
 }

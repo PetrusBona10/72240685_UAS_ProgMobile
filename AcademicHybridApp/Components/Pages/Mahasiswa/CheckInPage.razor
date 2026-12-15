@@ -93,7 +93,7 @@ else if (_consultation is not null)
     {
         <section class="consultation-detail-note consultation-detail-note--checkin">
             <h2>Check-in sudah tercatat</h2>
-            <p>@FormatCheckInTime(_consultation.WaktuCheckIn.Value)</p>
+            <p>@DateFormat.CheckInWib(_consultation.WaktuCheckIn.Value)</p>
             @if (_consultation.LatitudeCheckIn.HasValue && _consultation.LongitudeCheckIn.HasValue)
             {
                 <p>Koordinat: @_consultation.LatitudeCheckIn.Value.ToString("F6"), @_consultation.LongitudeCheckIn.Value.ToString("F6")</p>
@@ -243,11 +243,4 @@ else if (_consultation is not null)
         }
     }
 
-    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
-
-    private static string FormatCheckInTime(DateTime value)
-    {
-        var utc = DateTime.SpecifyKind(value, DateTimeKind.Utc);
-        return $"{utc.AddHours(7):dd MMM yyyy HH:mm} WIB";
-    }
 }

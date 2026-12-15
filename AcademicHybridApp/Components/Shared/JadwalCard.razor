@@ -6,9 +6,9 @@
         <div>
             @if (ShowDate)
             {
-                <p class="eyebrow">@FormatDate(Jadwal.Tanggal)</p>
+                <p class="eyebrow">@DateFormat.WeekdayMonthDayYear(Jadwal.Tanggal)</p>
             }
-            <p class="schedule-card__time">@Jadwal.JamMulai.ToString("HH:mm")–@Jadwal.JamSelesai.ToString("HH:mm") <span>WIB</span></p>
+            <p class="schedule-card__time">@DateFormat.Time(Jadwal.JamMulai)–@DateFormat.Time(Jadwal.JamSelesai) <span>WIB</span></p>
         </div>
         @if (ShowStatus)
         {
@@ -57,5 +57,4 @@
     [Parameter] public string? LockedMessage { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }
     private bool HasActions => Actions is not null;
-    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
 }

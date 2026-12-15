@@ -57,7 +57,7 @@ else
             }
             else
             {
-                <p class="student-next-card__date">@FormatDate(_konsultasiBerikutnya.Tanggal) · @_konsultasiBerikutnya.JamMulai.ToString("HH:mm")–@_konsultasiBerikutnya.JamSelesai.ToString("HH:mm") WIB</p>
+                <p class="student-next-card__date">@DateFormat.WeekdayMonthDay(_konsultasiBerikutnya.Tanggal) · @DateFormat.Time(_konsultasiBerikutnya.JamMulai)–@DateFormat.Time(_konsultasiBerikutnya.JamSelesai) WIB</p>
                 <p class="student-home__meta">@_konsultasiBerikutnya.NamaDosen · @_konsultasiBerikutnya.Metode</p>
                 <p class="student-next-card__topic">@_konsultasiBerikutnya.Topik</p>
             }
@@ -156,5 +156,4 @@ else
 
     private int CountStatus(string status) => _konsultasi.Count(item => item.StatusKonsultasi == status);
 
-    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM", new System.Globalization.CultureInfo("id-ID"));
 }

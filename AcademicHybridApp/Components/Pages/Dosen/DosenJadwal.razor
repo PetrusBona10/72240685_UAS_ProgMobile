@@ -35,7 +35,7 @@ else
         {
             <section class="schedule-group" aria-label="Jadwal tanggal @group.Key">
                 <div class="schedule-group__heading">
-                    <p class="eyebrow">@FormatDate(group.Key)</p>
+                    <p class="eyebrow">@DateFormat.WeekdayMonthDayYear(group.Key)</p>
                     <span class="badge badge--neutral">@group.Count() jadwal</span>
                 </div>
                 <div class="schedule-list">
@@ -83,7 +83,7 @@ else
 
     private string DeleteMessage => _jadwalToDelete is null
         ? "Jadwal konsultasi ini akan dihapus."
-        : $"Jadwal {_jadwalToDelete.Tanggal:dd MMM yyyy} pukul {_jadwalToDelete.JamMulai:HH\\:mm} akan dihapus.";
+        : $"Jadwal {DateFormat.LocalShortDate(_jadwalToDelete.Tanggal)} pukul {DateFormat.Time(_jadwalToDelete.JamMulai)} akan dihapus.";
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -162,5 +162,4 @@ else
         await LoadAsync();
     }
 
-    private static string FormatDate(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("id-ID"));
 }
