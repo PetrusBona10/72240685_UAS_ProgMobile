@@ -12,9 +12,13 @@
             </span>
             <h2 class="modal__title" id="confirm-dialog-title">@Title</h2>
             <p class="modal__message">@Message</p>
+            @if (IsDisabled)
+            {
+                <p class="offline-action-notice" role="status">@DisabledMessage</p>
+            }
             <div class="modal__actions">
                 <button class="btn btn-ghost" type="button" disabled="@IsProcessing" @onclick="CancelAsync">Batal</button>
-                <button class="btn @ConfirmButtonClass" type="button" disabled="@IsProcessing" @onclick="ConfirmAsync">
+                <button class="btn @ConfirmButtonClass" type="button" disabled="@(IsProcessing || IsDisabled)" @onclick="ConfirmAsync">
                     @if (IsProcessing)
                     {
                         <span class="btn__spinner" aria-hidden="true"></span>
@@ -49,6 +53,12 @@
     public bool IsProcessing { get; set; }
 
     [Parameter]
+    public bool IsDisabled { get; set; }
+
+    [Parameter]
+    public string DisabledMessage { get; set; } = "Aksi ini memerlukan koneksi internet dan data terbaru dari server.";
+
+    [Parameter]
     public EventCallback OnConfirm { get; set; }
 
     [Parameter]
@@ -56,7 +66,7 @@
 
     private async Task ConfirmAsync()
     {
-        if (IsProcessing)
+        if (IsProcessing || IsDisabled)
         {
             return;
         }

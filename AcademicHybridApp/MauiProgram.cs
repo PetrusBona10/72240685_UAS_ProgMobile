@@ -18,6 +18,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<IUserContext, UserContext>();
 		builder.Services.AddSingleton<ILocationService, LocationService>();
 		builder.Services.AddSingleton<LocalDatabase>();
+		builder.Services.AddScoped<IOfflineDataService, OfflineDataService>();
 		builder.Services.AddHttpClient("ConnectivityHealth", client =>
 		{
 			client.BaseAddress = new Uri(ApiConfig.BaseAddress);

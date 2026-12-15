@@ -1,6 +1,7 @@
 @page "/dsn/permohonan/{Id:int}"
 @inject IUserContext UserContext
 @inject IKonsultasiService KonsultasiService
+@inject IConnectivityService ConnectivityService
 @inject ToastService ToastService
 @inject NavigationManager Navigation
 
@@ -10,6 +11,8 @@
     <h1 class="page-title">Detail permohonan</h1>
     <p class="page-subtitle">Tinjau data mahasiswa dan jadwal sebelum memproses konsultasi.</p>
 </div>
+
+<OfflineActionNotice />
 
 @if (_isLoading)
 {
@@ -74,14 +77,14 @@ else if (_consultation is not null)
         @if (_consultation.StatusKonsultasi == "Diajukan")
         {
             <div class="detail-action-row detail-action-row--main">
-                <button class="btn btn-primary btn--sm" type="button" disabled="@_isBusy" @onclick="OpenApproveDialog">Setujui</button>
-                <button class="btn btn-danger btn--sm" type="button" disabled="@_isBusy" @onclick="OpenRejectDialog">Tolak</button>
+                <button class="btn btn-primary btn--sm" type="button" disabled="@(_isBusy || !ConnectivityService.IsOnline)" title="@(ConnectivityService.IsOnline ? "Setujui" : "Aksi ini memerlukan koneksi dan data terbaru dari server.")" @onclick="OpenApproveDialog">Setujui</button>
+                <button class="btn btn-danger btn--sm" type="button" disabled="@(_isBusy || !ConnectivityService.IsOnline)" title="@(ConnectivityService.IsOnline ? "Tolak" : "Aksi ini memerlukan koneksi dan data terbaru dari server.")" @onclick="OpenRejectDialog">Tolak</button>
             </div>
         }
         else if (_consultation.StatusKonsultasi == "Disetujui")
         {
             <div class="detail-action-row detail-action-row--main">
-                <button class="btn btn-primary btn--sm" type="button" disabled="@_isBusy" @onclick="GoToResult">Catat hasil konsultasi</button>
+                <button class="btn btn-primary btn--sm" type="button" disabled="@(_isBusy || !ConnectivityService.IsOnline)" title="@(ConnectivityService.IsOnline ? "Catat hasil konsultasi" : "Aksi ini memerlukan koneksi dan data terbaru dari server.")" @onclick="GoToResult">Catat hasil konsultasi</button>
             </div>
         }
     </article>
@@ -94,6 +97,7 @@ else if (_consultation is not null)
                ProcessingText="Menyetujui..."
                ConfirmButtonClass="btn-primary"
                IsProcessing="_isBusy"
+               IsDisabled="@(!ConnectivityService.IsOnline)"
                OnConfirm="ApproveAsync"
                OnCancel="CloseApproveDialog" />
 
@@ -104,6 +108,7 @@ else if (_consultation is not null)
             <span class="modal__icon modal__icon--danger" aria-hidden="true">!</span>
             <h2 class="modal__title" id="reject-dialog-title">Tolak permohonan</h2>
             <p class="modal__message">Tuliskan alasan agar mahasiswa memahami keputusan Anda.</p>
+            <OfflineActionNotice />
             <EditForm Model="_rejectForm" OnValidSubmit="RejectAsync" class="reject-dialog__form">
                 <DataAnnotationsValidator />
                 <div class="form-group">
@@ -116,7 +121,7 @@ else if (_consultation is not null)
                 </div>
                 <div class="modal__actions">
                     <button class="btn btn-ghost" type="button" disabled="@_isBusy" @onclick="CloseRejectDialogAsync">Batal</button>
-                    <button class="btn btn-danger" type="submit" disabled="@(_isBusy || string.IsNullOrWhiteSpace(_rejectForm.AlasanPenolakan))">
+                    <button class="btn btn-danger" type="submit" title="@(ConnectivityService.IsOnline ? "Kirim penolakan" : "Aksi ini memerlukan koneksi dan data terbaru dari server.")" disabled="@(_isBusy || !ConnectivityService.IsOnline || string.IsNullOrWhiteSpace(_rejectForm.AlasanPenolakan))">
                         @if (_isBusy) { <span class="btn__spinner" aria-hidden="true"></span> }
                         @(_isBusy ? "Mengirim..." : "Kirim penolakan")
                     </button>
@@ -167,7 +172,7 @@ else if (_consultation is not null)
 
     private void OpenApproveDialog()
     {
-        if (!_isBusy && _consultation?.StatusKonsultasi == "Diajukan")
+        if (!_isBusy && ConnectivityService.IsOnline && _consultation?.StatusKonsultasi == "Diajukan")
         {
             _approveDialogVisible = true;
         }
@@ -185,7 +190,7 @@ else if (_consultation is not null)
 
     private void OpenRejectDialog()
     {
-        if (_isBusy || _consultation?.StatusKonsultasi != "Diajukan" || UserContext.ActiveDosenId is null)
+        if (_isBusy || !ConnectivityService.IsOnline || _consultation?.StatusKonsultasi != "Diajukan" || UserContext.ActiveDosenId is null)
         {
             return;
         }
@@ -206,7 +211,7 @@ else if (_consultation is not null)
 
     private async Task ApproveAsync()
     {
-        if (_consultation is null || UserContext.ActiveDosenId is null || _isBusy)
+        if (_consultation is null || UserContext.ActiveDosenId is null || _isBusy || !ConnectivityService.IsOnline)
         {
             return;
         }
@@ -227,7 +232,7 @@ else if (_consultation is not null)
 
     private async Task RejectAsync()
     {
-        if (_consultation is null || UserContext.ActiveDosenId is null || _isBusy || string.IsNullOrWhiteSpace(_rejectForm.AlasanPenolakan))
+        if (_consultation is null || UserContext.ActiveDosenId is null || _isBusy || !ConnectivityService.IsOnline || string.IsNullOrWhiteSpace(_rejectForm.AlasanPenolakan))
         {
             return;
         }
@@ -249,7 +254,7 @@ else if (_consultation is not null)
 
     private void GoToResult()
     {
-        if (!_isBusy && _consultation?.StatusKonsultasi == "Disetujui")
+        if (!_isBusy && ConnectivityService.IsOnline && _consultation?.StatusKonsultasi == "Disetujui")
         {
             Navigation.NavigateTo($"/dsn/hasil/{Id}");
         }

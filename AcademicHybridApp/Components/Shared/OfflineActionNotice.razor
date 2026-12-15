@@ -1,0 +1,12 @@
+@namespace AcademicHybridApp.Components.Shared
+@inject IConnectivityService ConnectivityService
+
+@if (!ConnectivityService.IsOnline || IsDataFromCache)
+{
+    <p class="offline-action-notice" role="status">@(IsDataFromCache ? "Data yang tampil berasal dari cache. Aksi ini memerlukan data terbaru dari server." : "Anda sedang offline. Aksi ini perlu koneksi dan data terbaru dari server.")</p>
+}
+
+@code {
+    [Parameter]
+    public bool IsDataFromCache { get; set; }
+}

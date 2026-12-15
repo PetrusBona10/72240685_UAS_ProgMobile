@@ -1,6 +1,8 @@
 @page "/mhs/konsultasi/{Id:int}"
 @inject IUserContext UserContext
 @inject IKonsultasiService KonsultasiService
+@inject IOfflineDataService OfflineDataService
+@inject IConnectivityService ConnectivityService
 @inject ToastService ToastService
 @inject NavigationManager Navigation
 
@@ -11,9 +13,19 @@
     <p class="page-subtitle">Jadwal dan perkembangan permohonan konsultasi Anda.</p>
 </div>
 
+@if (!_isLoading && _isFromCache)
+{
+    <OfflineBanner IsFromCache="true" CachedAtUtc="_cachedAtUtc" OnRetry="LoadAsync" />
+}
+<OfflineActionNotice IsDataFromCache="_isFromCache" />
+
 @if (_isLoading)
 {
     <section class="preview-section" aria-label="Memuat detail konsultasi"><LoadingState Count="3" /></section>
+}
+else if (_cacheUnavailable)
+{
+    <OfflineBanner CacheUnavailable="true" OnRetry="LoadAsync" />
 }
 else if (_errorMessage is not null)
 {
@@ -67,8 +79,8 @@ else if (_consultation is not null)
                         </div>
                     </div>
                     <div class="detail-action-row">
-                        <button class="btn btn-ghost btn--sm" type="button" disabled="@_isBusy" @onclick="CancelEdit">Batal ubah</button>
-                        <button class="btn btn-primary btn--sm" type="submit" disabled="@_isBusy">
+                <button class="btn btn-ghost btn--sm" type="button" disabled="@_isBusy" @onclick="CancelEdit">Batal ubah</button>
+                        <button class="btn btn-primary btn--sm" type="submit" disabled="@(_isBusy || !CanUseLiveData)" title="@(CanUseLiveData ? "Simpan perubahan" : "Aksi ini memerlukan koneksi dan data terbaru dari server.")">
                             @if (_isBusy) { <span class="btn__spinner" aria-hidden="true"></span><span>Menyimpan...</span> }
                             else { <span>Simpan perubahan</span> }
                         </button>
@@ -119,15 +131,15 @@ else if (_consultation is not null)
             <div class="detail-action-row detail-action-row--main">
                 @if (_consultation.StatusKonsultasi == "Diajukan")
                 {
-                    <button class="btn btn-ghost btn--sm" type="button" disabled="@_isBusy" @onclick="BeginEdit">Ubah topik</button>
+                    <button class="btn btn-ghost btn--sm" type="button" disabled="@(_isBusy || !CanUseLiveData)" title="@(CanUseLiveData ? "Ubah topik" : "Aksi ini memerlukan koneksi dan data terbaru dari server.")" @onclick="BeginEdit">Ubah topik</button>
                 }
                 @if (_consultation.StatusKonsultasi is "Diajukan" or "Disetujui")
                 {
-                    <button class="btn btn-danger btn--sm" type="button" disabled="@_isBusy" @onclick="OpenCancelDialog">Batalkan konsultasi</button>
+                    <button class="btn btn-danger btn--sm" type="button" disabled="@(_isBusy || !CanUseLiveData)" title="@(CanUseLiveData ? "Batalkan konsultasi" : "Aksi ini memerlukan koneksi dan data terbaru dari server.")" @onclick="OpenCancelDialog">Batalkan konsultasi</button>
                 }
                 @if (CanCheckIn)
                 {
-                    <button class="btn btn-primary btn--sm" type="button" disabled="@_isBusy" @onclick="GoToCheckIn">Menuju check-in</button>
+                    <button class="btn btn-primary btn--sm" type="button" disabled="@(_isBusy || !CanUseLiveData)" title="@(CanUseLiveData ? "Menuju check-in" : "Aksi ini memerlukan koneksi dan data terbaru dari server.")" @onclick="GoToCheckIn">Menuju check-in</button>
                 }
             </div>
         }
@@ -140,6 +152,7 @@ else if (_consultation is not null)
                ConfirmText="Batalkan"
                ProcessingText="Membatalkan..."
                IsProcessing="_isBusy"
+               IsDisabled="@(!CanUseLiveData)"
                OnConfirm="CancelConsultationAsync"
                OnCancel="CloseCancelDialog" />
 
@@ -153,7 +166,12 @@ else if (_consultation is not null)
     private bool _isBusy;
     private bool _isEditing;
     private bool _confirmCancelVisible;
+    private bool _isFromCache;
+    private bool _cacheUnavailable;
+    private DateTimeOffset? _cachedAtUtc;
     private string? _errorMessage;
+
+    private bool CanUseLiveData => ConnectivityService.IsOnline && !_isFromCache;
 
     private bool CanCheckIn => _consultation is not null
         && _consultation.StatusKonsultasi == "Disetujui"
@@ -166,6 +184,9 @@ else if (_consultation is not null)
     {
         _isLoading = true;
         _errorMessage = null;
+        _isFromCache = false;
+        _cacheUnavailable = false;
+        _cachedAtUtc = null;
         if (UserContext.ActiveUserType != "Mahasiswa" || UserContext.ActiveMahasiswaId is null)
         {
             Navigation.NavigateTo("/pilih-pengguna", replace: true);
@@ -173,10 +194,17 @@ else if (_consultation is not null)
             return;
         }
 
-        var result = await KonsultasiService.GetByIdAsync(Id);
+        var result = await OfflineDataService.GetKonsultasiDetailMahasiswaAsync(UserContext.ActiveMahasiswaId.Value, Id);
         if (result.Success && result.Data?.MahasiswaId == UserContext.ActiveMahasiswaId)
         {
             _consultation = result.Data;
+            _isFromCache = result.IsFromCache;
+            _cachedAtUtc = result.CachedAtUtc;
+        }
+        else if (result.CacheUnavailable)
+        {
+            _consultation = null;
+            _cacheUnavailable = true;
         }
         else
         {
@@ -189,7 +217,7 @@ else if (_consultation is not null)
 
     private void BeginEdit()
     {
-        if (_consultation is null || _consultation.StatusKonsultasi != "Diajukan" || _isBusy)
+        if (_consultation is null || _consultation.StatusKonsultasi != "Diajukan" || _isBusy || !CanUseLiveData)
         {
             return;
         }
@@ -208,7 +236,7 @@ else if (_consultation is not null)
 
     private async Task SaveEditAsync()
     {
-        if (_consultation is null || _isBusy)
+        if (_consultation is null || _isBusy || !CanUseLiveData)
         {
             return;
         }
@@ -229,7 +257,7 @@ else if (_consultation is not null)
 
     private void OpenCancelDialog()
     {
-        if (!_isBusy && _consultation?.StatusKonsultasi is "Diajukan" or "Disetujui")
+        if (!_isBusy && CanUseLiveData && _consultation?.StatusKonsultasi is "Diajukan" or "Disetujui")
         {
             _confirmCancelVisible = true;
         }
@@ -247,7 +275,7 @@ else if (_consultation is not null)
 
     private async Task CancelConsultationAsync()
     {
-        if (_consultation is null || UserContext.ActiveMahasiswaId is null || _isBusy)
+        if (_consultation is null || UserContext.ActiveMahasiswaId is null || _isBusy || !CanUseLiveData)
         {
             return;
         }
@@ -269,7 +297,7 @@ else if (_consultation is not null)
 
     private void GoToCheckIn()
     {
-        if (CanCheckIn && !_isBusy)
+        if (CanCheckIn && !_isBusy && CanUseLiveData)
         {
             Navigation.NavigateTo($"/mhs/checkin/{Id}");
         }

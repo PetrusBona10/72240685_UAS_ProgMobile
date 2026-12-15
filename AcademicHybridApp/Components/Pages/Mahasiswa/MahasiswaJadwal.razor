@@ -1,7 +1,7 @@
 @page "/mhs/jadwal"
 @inject IUserContext UserContext
-@inject IMahasiswaService MahasiswaService
-@inject IJadwalKonsultasiService JadwalService
+@inject IOfflineDataService OfflineDataService
+@inject IConnectivityService ConnectivityService
 @inject NavigationManager Navigation
 
 <div class="page-head">
@@ -10,11 +10,22 @@
     <p class="page-subtitle">Jadwal konsultasi yang tersedia dari dosen wali Anda.</p>
 </div>
 
+<OfflineActionNotice IsDataFromCache="_isFromCache" />
+
+@if (!_isLoading && _isFromCache)
+{
+    <OfflineBanner IsFromCache="true" CachedAtUtc="_cachedAtUtc" OnRetry="LoadAsync" />
+}
+
 @if (_isLoading)
 {
     <section class="preview-section" aria-label="Memuat jadwal">
         <LoadingState Count="3" />
     </section>
+}
+else if (_cacheUnavailable)
+{
+    <OfflineBanner CacheUnavailable="true" OnRetry="LoadAsync" />
 }
 else if (_errorMessage is not null)
 {
@@ -43,7 +54,7 @@ else
                     {
                         <JadwalCard Jadwal="jadwal" ShowStatus="false" ShowAvailableLabel="true">
                             <Actions>
-                                <button class="btn btn-primary btn--sm" type="button" @onclick="() => SelectSchedule(jadwal.JadwalKonsultasiId)">Pilih</button>
+                                <button class="btn btn-primary btn--sm" type="button" disabled="@(!CanUseLiveData)" title="@(CanUseLiveData ? "Pilih jadwal" : "Aksi ini memerlukan koneksi dan data terbaru dari server.")" @onclick="() => SelectSchedule(jadwal.JadwalKonsultasiId)">Pilih</button>
                             </Actions>
                         </JadwalCard>
                     }
@@ -56,7 +67,12 @@ else
 @code {
     private List<JadwalModel> _jadwal = [];
     private bool _isLoading = true;
+    private bool _isFromCache;
+    private bool _cacheUnavailable;
+    private DateTimeOffset? _cachedAtUtc;
     private string? _errorMessage;
+
+    private bool CanUseLiveData => ConnectivityService.IsOnline && !_isFromCache;
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -64,6 +80,9 @@ else
     {
         _isLoading = true;
         _errorMessage = null;
+        _isFromCache = false;
+        _cacheUnavailable = false;
+        _cachedAtUtc = null;
         if (UserContext.ActiveUserType != "Mahasiswa" || UserContext.ActiveMahasiswaId is null)
         {
             Navigation.NavigateTo("/pilih-pengguna", replace: true);
@@ -71,22 +90,16 @@ else
             return;
         }
 
-        var mahasiswaResult = await MahasiswaService.GetByIdAsync(UserContext.ActiveMahasiswaId.Value);
-        if (!mahasiswaResult.Success || mahasiswaResult.Data is null)
-        {
-            _errorMessage = mahasiswaResult.Message;
-            _isLoading = false;
-            return;
-        }
-
-        var result = await JadwalService.GetAvailableByDosenAsync(mahasiswaResult.Data.DosenId);
+        var result = await OfflineDataService.GetAvailableJadwalForMahasiswaAsync(UserContext.ActiveMahasiswaId.Value);
         if (result.Success)
         {
-            _jadwal = (result.Data ?? [])
-                .Where(item => item.DosenId == mahasiswaResult.Data.DosenId && item.StatusJadwal == "Tersedia")
-                .OrderBy(item => item.Tanggal)
-                .ThenBy(item => item.JamMulai)
-                .ToList();
+            _jadwal = result.Data ?? [];
+            _isFromCache = result.IsFromCache;
+            _cachedAtUtc = result.CachedAtUtc;
+        }
+        else if (result.CacheUnavailable)
+        {
+            _cacheUnavailable = true;
         }
         else
         {
@@ -96,6 +109,12 @@ else
         _isLoading = false;
     }
 
-    private void SelectSchedule(int jadwalId) => Navigation.NavigateTo($"/mhs/ajukan/{jadwalId}");
+    private void SelectSchedule(int jadwalId)
+    {
+        if (CanUseLiveData)
+        {
+            Navigation.NavigateTo($"/mhs/ajukan/{jadwalId}");
+        }
+    }
 
 }

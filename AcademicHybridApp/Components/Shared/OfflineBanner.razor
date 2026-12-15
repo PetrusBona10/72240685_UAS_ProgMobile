@@ -1,0 +1,60 @@
+@namespace AcademicHybridApp.Components.Shared
+@inject IConnectivityService ConnectivityService
+
+@if (IsFromCache)
+{
+    <section class="offline-banner" role="status" aria-live="polite">
+        <p>Mode Offline: data mungkin bukan data terbaru (terakhir diperbarui @FormatCacheTime(CachedAtUtc)).</p>
+        <button class="btn btn-ghost btn--sm" type="button" disabled="@_isRetrying" @onclick="RetryAsync">
+            @(_isRetrying ? "Memeriksa..." : "Coba Lagi")
+        </button>
+    </section>
+}
+else if (CacheUnavailable)
+{
+    <section class="offline-banner offline-banner--empty" role="status" aria-live="polite">
+        <p>Data offline belum tersedia.</p>
+        <button class="btn btn-ghost btn--sm" type="button" disabled="@_isRetrying" @onclick="RetryAsync">
+            @(_isRetrying ? "Memeriksa..." : "Coba Lagi")
+        </button>
+    </section>
+}
+
+@code {
+    [Parameter]
+    public bool IsFromCache { get; set; }
+
+    [Parameter]
+    public bool CacheUnavailable { get; set; }
+
+    [Parameter]
+    public DateTimeOffset? CachedAtUtc { get; set; }
+
+    [Parameter]
+    public EventCallback OnRetry { get; set; }
+
+    private bool _isRetrying;
+
+    private static string FormatCacheTime(DateTimeOffset? cachedAtUtc) => cachedAtUtc.HasValue
+        ? cachedAtUtc.Value.ToOffset(TimeSpan.FromHours(7)).ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.GetCultureInfo("id-ID")) + " WIB"
+        : "waktu tidak diketahui";
+
+    private async Task RetryAsync()
+    {
+        if (_isRetrying)
+        {
+            return;
+        }
+
+        _isRetrying = true;
+        try
+        {
+            await ConnectivityService.CheckAsync();
+            await OnRetry.InvokeAsync();
+        }
+        finally
+        {
+            _isRetrying = false;
+        }
+    }
+}

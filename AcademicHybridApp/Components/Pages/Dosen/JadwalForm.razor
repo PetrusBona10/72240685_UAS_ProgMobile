@@ -2,6 +2,7 @@
 @page "/dsn/jadwal/edit/{Id:int}"
 @inject IUserContext UserContext
 @inject IJadwalKonsultasiService JadwalService
+@inject IConnectivityService ConnectivityService
 @inject ToastService ToastService
 @inject NavigationManager Navigation
 
@@ -24,6 +25,7 @@ else if (_loadError is not null)
 }
 else
 {
+    <OfflineActionNotice />
     @if (_isLocked)
     {
         <div class="schedule-locked-banner" role="status">
@@ -37,26 +39,26 @@ else
 
         <div class="form-group">
             <label class="form-label" for="schedule-date">Tanggal</label>
-            <InputDate TValue="DateOnly" Type="InputDateType.Date" id="schedule-date" class="form-control" @bind-Value="_form.Tanggal" disabled="@_isLocked" />
+            <InputDate TValue="DateOnly" Type="InputDateType.Date" id="schedule-date" class="form-control" @bind-Value="_form.Tanggal" disabled="@(_isLocked || !ConnectivityService.IsOnline)" />
             <ValidationMessage For="@(() => _form.Tanggal)" />
         </div>
 
         <div class="schedule-form__time-row">
             <div class="form-group">
                 <label class="form-label" for="schedule-start">Jam mulai</label>
-                <InputDate TValue="TimeOnly" Type="InputDateType.Time" id="schedule-start" class="form-control" @bind-Value="_form.JamMulai" disabled="@_isLocked" />
+                <InputDate TValue="TimeOnly" Type="InputDateType.Time" id="schedule-start" class="form-control" @bind-Value="_form.JamMulai" disabled="@(_isLocked || !ConnectivityService.IsOnline)" />
                 <ValidationMessage For="@(() => _form.JamMulai)" />
             </div>
             <div class="form-group">
                 <label class="form-label" for="schedule-end">Jam selesai</label>
-                <InputDate TValue="TimeOnly" Type="InputDateType.Time" id="schedule-end" class="form-control" @bind-Value="_form.JamSelesai" disabled="@_isLocked" />
+                <InputDate TValue="TimeOnly" Type="InputDateType.Time" id="schedule-end" class="form-control" @bind-Value="_form.JamSelesai" disabled="@(_isLocked || !ConnectivityService.IsOnline)" />
                 <ValidationMessage For="@(() => _form.JamSelesai)" />
             </div>
         </div>
 
         <div class="form-group">
             <label class="form-label" for="schedule-method">Metode</label>
-            <InputSelect id="schedule-method" class="form-control" @bind-Value="_form.Metode" disabled="@_isLocked">
+            <InputSelect id="schedule-method" class="form-control" @bind-Value="_form.Metode" disabled="@(_isLocked || !ConnectivityService.IsOnline)">
                 <option value="">Pilih metode</option>
                 <option value="TatapMuka">TatapMuka</option>
                 <option value="Online">Online</option>
@@ -66,7 +68,7 @@ else
 
         <div class="form-group">
             <label class="form-label" for="schedule-location">Lokasi</label>
-            <InputText id="schedule-location" class="form-control" maxlength="200" @bind-Value="_form.Lokasi" disabled="@_isLocked" placeholder="Ruang dosen atau tautan pertemuan" />
+            <InputText id="schedule-location" class="form-control" maxlength="200" @bind-Value="_form.Lokasi" disabled="@(_isLocked || !ConnectivityService.IsOnline)" placeholder="Ruang dosen atau tautan pertemuan" />
             <div class="schedule-form__counter">
                 <ValidationMessage For="@(() => _form.Lokasi)" />
                 <span>@_form.Lokasi.Length/200</span>
@@ -75,7 +77,7 @@ else
 
         <div class="form-group">
             <label class="form-label" for="schedule-note">Keterangan <span class="form-label__optional">opsional</span></label>
-            <InputTextArea id="schedule-note" class="form-control schedule-form__textarea" maxlength="300" @bind-Value="_form.Keterangan" disabled="@_isLocked" placeholder="Informasi tambahan untuk mahasiswa" />
+            <InputTextArea id="schedule-note" class="form-control schedule-form__textarea" maxlength="300" @bind-Value="_form.Keterangan" disabled="@(_isLocked || !ConnectivityService.IsOnline)" placeholder="Informasi tambahan untuk mahasiswa" />
             <div class="schedule-form__counter">
                 <ValidationMessage For="@(() => _form.Keterangan)" />
                 <span>@(_form.Keterangan?.Length ?? 0)/300</span>
@@ -86,7 +88,7 @@ else
         {
             <div class="form-group">
                 <label class="form-label" for="schedule-status">Status jadwal</label>
-                <InputSelect id="schedule-status" class="form-control" @bind-Value="_statusJadwal" disabled="@_isLocked">
+                <InputSelect id="schedule-status" class="form-control" @bind-Value="_statusJadwal" disabled="@(_isLocked || !ConnectivityService.IsOnline)">
                     <option value="Tersedia">Tersedia</option>
                     <option value="Dibatalkan">Dibatalkan</option>
                 </InputSelect>
@@ -96,7 +98,7 @@ else
 
         <div class="form-actions">
             <a class="btn btn-ghost" href="/dsn/jadwal">Kembali</a>
-            <button class="btn btn-primary" type="submit" disabled="@(_isBusy || _isLocked)">
+            <button class="btn btn-primary" type="submit" title="@(ConnectivityService.IsOnline ? "Simpan jadwal" : "Aksi ini memerlukan koneksi dan data terbaru dari server.")" disabled="@(_isBusy || _isLocked || !ConnectivityService.IsOnline)">
                 @if (_isBusy) { <span class="btn__spinner" aria-hidden="true"></span> }
                 @(_isBusy ? "Menyimpan..." : "Simpan jadwal")
             </button>
@@ -177,7 +179,7 @@ else
 
     private async Task SaveAsync()
     {
-        if (_isBusy || _isLocked)
+        if (_isBusy || _isLocked || !ConnectivityService.IsOnline)
         {
             return;
         }

@@ -1,4 +1,5 @@
 @namespace AcademicHybridApp.Components.Shared
+@inject IConnectivityService ConnectivityService
 
 <div class="card error-state">
     <span class="error-state__icon" aria-hidden="true">
@@ -42,6 +43,7 @@
         _isRetrying = true;
         try
         {
+            await ConnectivityService.CheckAsync();
             await OnRetry.InvokeAsync();
         }
         finally

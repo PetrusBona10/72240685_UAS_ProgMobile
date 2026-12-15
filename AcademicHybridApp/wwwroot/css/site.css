@@ -1214,6 +1214,34 @@ textarea.form-control {
     font-size: 0.625rem;
 }
 
+.offline-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border: 1px solid rgba(180, 83, 9, 0.24);
+    border-radius: var(--radius-lg);
+    background: #FFF4D6;
+    color: #854D0E;
+}
+
+.offline-banner p,
+.offline-action-notice {
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
+.offline-banner--empty {
+    justify-content: flex-start;
+}
+
+.offline-action-notice {
+    margin: 8px 0;
+    color: #854D0E;
+}
+
 .active-user__chip {
     display: inline-flex;
     align-items: center;
@@ -2178,6 +2206,11 @@ textarea.form-control {
         align-items: center;
         justify-content: space-between;
         width: 100%;
+    }
+
+    .offline-banner {
+        align-items: flex-start;
+        flex-direction: column;
     }
 
     .app-brand__mark {

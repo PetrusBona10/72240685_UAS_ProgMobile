@@ -1,6 +1,8 @@
 @page "/dsn/jadwal"
 @inject IUserContext UserContext
 @inject IJadwalKonsultasiService JadwalService
+@inject IOfflineDataService OfflineDataService
+@inject IConnectivityService ConnectivityService
 @inject ToastService ToastService
 @inject NavigationManager Navigation
 
@@ -10,9 +12,19 @@
     <p class="page-subtitle">Kelola waktu konsultasi yang dapat dipilih mahasiswa bimbingan.</p>
 </div>
 
+@if (!_isLoading && _isFromCache)
+{
+    <OfflineBanner IsFromCache="true" CachedAtUtc="_cachedAtUtc" OnRetry="LoadAsync" />
+}
+<OfflineActionNotice IsDataFromCache="_isFromCache" />
+
 @if (_isLoading)
 {
     <section class="preview-section" aria-label="Memuat jadwal dosen"><LoadingState Count="3" /></section>
+}
+else if (_cacheUnavailable)
+{
+    <OfflineBanner CacheUnavailable="true" OnRetry="LoadAsync" />
 }
 else if (_errorMessage is not null)
 {
@@ -24,7 +36,7 @@ else if (_jadwal.Count == 0)
 {
     <section class="preview-section">
         <EmptyState Title="Belum ada jadwal konsultasi" Message="Buat jadwal agar mahasiswa dapat memilih waktu konsultasi." OnRetry="LoadAsync">
-            <button class="btn btn-primary btn--sm" type="button" disabled="@_isBusy" @onclick="GoToAdd">Tambah jadwal</button>
+            <button class="btn btn-primary btn--sm" type="button" disabled="@(_isBusy || !CanUseLiveData)" title="@(CanUseLiveData ? "Tambah jadwal" : "Aksi ini memerlukan koneksi dan data terbaru dari server.")" @onclick="GoToAdd">Tambah jadwal</button>
         </EmptyState>
     </section>
 }
@@ -44,8 +56,8 @@ else
                         var terkunci = IsLocked(jadwal);
                         <JadwalCard Jadwal="jadwal" LockedMessage="@(terkunci ? "Jadwal tidak dapat diubah atau dihapus karena sudah dipesan mahasiswa." : null)">
                             <Actions>
-                                <button class="btn btn-ghost btn--sm" type="button" disabled="@(terkunci || _isBusy)" title="@(terkunci ? "Jadwal sudah dipesan mahasiswa." : "Edit jadwal")" @onclick="() => GoToEdit(jadwal.JadwalKonsultasiId)">Edit</button>
-                                <button class="btn btn-danger btn--sm" type="button" disabled="@(terkunci || _isBusy)" title="@(terkunci ? "Jadwal sudah dipesan mahasiswa." : "Hapus jadwal")" @onclick="() => OpenDeleteDialog(jadwal)">Hapus</button>
+                                <button class="btn btn-ghost btn--sm" type="button" disabled="@(terkunci || _isBusy || !CanUseLiveData)" title="@(terkunci ? "Jadwal sudah dipesan mahasiswa." : !CanUseLiveData ? "Aksi ini memerlukan koneksi dan data terbaru dari server." : "Edit jadwal")" @onclick="() => GoToEdit(jadwal.JadwalKonsultasiId)">Edit</button>
+                                <button class="btn btn-danger btn--sm" type="button" disabled="@(terkunci || _isBusy || !CanUseLiveData)" title="@(terkunci ? "Jadwal sudah dipesan mahasiswa." : !CanUseLiveData ? "Aksi ini memerlukan koneksi dan data terbaru dari server." : "Hapus jadwal")" @onclick="() => OpenDeleteDialog(jadwal)">Hapus</button>
                             </Actions>
                         </JadwalCard>
                     }
@@ -57,7 +69,7 @@ else
 
 @if (!_isLoading && _errorMessage is null)
 {
-    <button class="fab" type="button" aria-label="Tambah jadwal konsultasi" disabled="@_isBusy" @onclick="GoToAdd">
+    <button class="fab" type="button" aria-label="Tambah jadwal konsultasi" title="@(CanUseLiveData ? "Tambah jadwal" : "Aksi ini memerlukan koneksi dan data terbaru dari server.")" disabled="@(_isBusy || !CanUseLiveData)" @onclick="GoToAdd">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
             <path d="M12 5v14M5 12h14" />
         </svg>
@@ -70,6 +82,7 @@ else
                ConfirmText="Hapus"
                ProcessingText="Menghapus..."
                IsProcessing="_isBusy"
+               IsDisabled="@(!CanUseLiveData)"
                OnConfirm="DeleteAsync"
                OnCancel="CloseDeleteDialog" />
 
@@ -79,7 +92,12 @@ else
     private bool _isLoading = true;
     private bool _isBusy;
     private bool _confirmDeleteVisible;
+    private bool _isFromCache;
+    private bool _cacheUnavailable;
+    private DateTimeOffset? _cachedAtUtc;
     private string? _errorMessage;
+
+    private bool CanUseLiveData => ConnectivityService.IsOnline && !_isFromCache;
 
     private string DeleteMessage => _jadwalToDelete is null
         ? "Jadwal konsultasi ini akan dihapus."
@@ -91,6 +109,9 @@ else
     {
         _isLoading = true;
         _errorMessage = null;
+        _isFromCache = false;
+        _cacheUnavailable = false;
+        _cachedAtUtc = null;
         if (UserContext.ActiveUserType != "Dosen" || UserContext.ActiveDosenId is null)
         {
             Navigation.NavigateTo("/pilih-pengguna", replace: true);
@@ -98,13 +119,19 @@ else
             return;
         }
 
-        var result = await JadwalService.GetByDosenAsync(UserContext.ActiveDosenId.Value);
+        var result = await OfflineDataService.GetJadwalDosenAsync(UserContext.ActiveDosenId.Value);
         if (result.Success)
         {
             _jadwal = (result.Data ?? [])
                 .OrderBy(item => item.Tanggal)
                 .ThenBy(item => item.JamMulai)
                 .ToList();
+            _isFromCache = result.IsFromCache;
+            _cachedAtUtc = result.CachedAtUtc;
+        }
+        else if (result.CacheUnavailable)
+        {
+            _cacheUnavailable = true;
         }
         else
         {
@@ -116,13 +143,25 @@ else
 
     private static bool IsLocked(JadwalModel jadwal) => jadwal.StatusJadwal == "Dipesan" || jadwal.SudahDipilih;
 
-    private void GoToAdd() => Navigation.NavigateTo("/dsn/jadwal/tambah");
+    private void GoToAdd()
+    {
+        if (!_isBusy && CanUseLiveData)
+        {
+            Navigation.NavigateTo("/dsn/jadwal/tambah");
+        }
+    }
 
-    private void GoToEdit(int id) => Navigation.NavigateTo($"/dsn/jadwal/edit/{id}");
+    private void GoToEdit(int id)
+    {
+        if (!_isBusy && CanUseLiveData)
+        {
+            Navigation.NavigateTo($"/dsn/jadwal/edit/{id}");
+        }
+    }
 
     private void OpenDeleteDialog(JadwalModel jadwal)
     {
-        if (!_isBusy && !IsLocked(jadwal))
+        if (!_isBusy && CanUseLiveData && !IsLocked(jadwal))
         {
             _jadwalToDelete = jadwal;
             _confirmDeleteVisible = true;
@@ -142,7 +181,7 @@ else
 
     private async Task DeleteAsync()
     {
-        if (_jadwalToDelete is null || _isBusy)
+        if (_jadwalToDelete is null || _isBusy || !CanUseLiveData)
         {
             return;
         }
