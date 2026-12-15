@@ -9,6 +9,7 @@ public sealed class SyncService : ISyncService, IDisposable
     private readonly IConnectivityService _connectivityService;
     private readonly IKonsultasiService _konsultasiService;
     private readonly IOfflineDataService _offlineDataService;
+    private readonly IUserContext _userContext;
     private readonly LocalDatabase _localDatabase;
     private readonly CheckInSendGuard _sendGuard;
     private readonly SemaphoreSlim _syncGate = new(1, 1);
@@ -18,12 +19,14 @@ public sealed class SyncService : ISyncService, IDisposable
         IConnectivityService connectivityService,
         IKonsultasiService konsultasiService,
         IOfflineDataService offlineDataService,
+        IUserContext userContext,
         LocalDatabase localDatabase,
         CheckInSendGuard sendGuard)
     {
         _connectivityService = connectivityService;
         _konsultasiService = konsultasiService;
         _offlineDataService = offlineDataService;
+        _userContext = userContext;
         _localDatabase = localDatabase;
         _sendGuard = sendGuard;
         _localDatabase.SyncQueueChanged += OnQueueChanged;
@@ -52,9 +55,16 @@ public sealed class SyncService : ISyncService, IDisposable
 
             var sent = 0;
             var failed = 0;
+            string? stopMessage = null;
             var items = await _localDatabase.GetSyncQueueItemsAsync(mahasiswaId);
             foreach (var item in items.Where(item => item.EntityType == "CheckIn" && item.Operation == "POST" && item.SyncStatus == SyncStatusValues.Pending))
             {
+                if (_userContext.ActiveUserType != "Mahasiswa" || _userContext.ActiveMahasiswaId != mahasiswaId)
+                {
+                    stopMessage = "Pengguna aktif telah berubah. Sinkronisasi dihentikan; item yang tersisa tetap menunggu.";
+                    break;
+                }
+
                 if (!int.TryParse(item.EntityId, out var konsultasiId))
                 {
                     await _localDatabase.UpdateSyncQueueItemAsync(item.LocalId, mahasiswaId, SyncStatusValues.Failed, item.RetryCount + 1, "ID konsultasi pada antrean tidak valid.");
@@ -108,9 +118,12 @@ public sealed class SyncService : ISyncService, IDisposable
                 }
             }
 
-            await RefreshCachesAsync(mahasiswaId);
+            if (stopMessage is null)
+            {
+                await RefreshCachesAsync(mahasiswaId);
+            }
             Changed?.Invoke(this, EventArgs.Empty);
-            return new SyncRunResult(_connectivityService.IsOnline, sent, failed);
+            return new SyncRunResult(_connectivityService.IsOnline, sent, failed, stopMessage);
         }
         finally
         {

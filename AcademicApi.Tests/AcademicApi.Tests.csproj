@@ -23,6 +23,10 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\AcademicApi\AcademicApi.csproj" />
+    <Compile Include="..\AcademicHybridApp\Services\Local\LocalDatabase.cs" Link="Offline\LocalDatabase.cs" />
+    <Compile Include="..\AcademicHybridApp\Services\Local\LocalEntities.cs" Link="Offline\LocalEntities.cs" />
+    <Compile Include="..\AcademicHybridApp\Services\Local\SyncStatusValues.cs" Link="Offline\SyncStatusValues.cs" />
+    <Compile Include="..\AcademicHybridApp\Models\CheckInRequest.cs" Link="Offline\CheckInRequest.cs" />
   </ItemGroup>
 
 </Project>

@@ -17,9 +17,14 @@ public sealed class LocalDatabase
     public event EventHandler? SyncQueueChanged;
 
     public LocalDatabase()
+        : this(Path.Combine(FileSystem.AppDataDirectory, DatabaseFileName))
+    {
+    }
+
+    public LocalDatabase(string databasePath)
     {
         SQLitePCL.Batteries_V2.Init();
-        _databasePath = Path.Combine(FileSystem.AppDataDirectory, DatabaseFileName);
+        _databasePath = databasePath;
     }
 
     public DateTimeOffset? LastSyncUtc
@@ -231,15 +236,23 @@ public sealed class LocalDatabase
 
     public async Task<bool> UpdateSyncQueueItemAsync(long localId, int mahasiswaId, string status, int retryCount, string? lastError)
     {
+        if (status is not SyncStatusValues.Pending and not SyncStatusValues.Synced and not SyncStatusValues.Failed)
+        {
+            System.Diagnostics.Debug.WriteLine($"Ignored unsupported sync queue status '{status}' for item {localId}.");
+            return false;
+        }
+
         await InitializeAsync();
         await using var connection = new SqliteConnection($"Data Source={_databasePath}");
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
         command.CommandText = """
             UPDATE SyncQueueItem SET SyncStatus = $status, RetryCount = $retryCount, LastError = $lastError
-            WHERE LocalId = $localId AND OwnerType = 'Mahasiswa' AND OwnerId = $ownerId;
+            WHERE LocalId = $localId AND OwnerType = 'Mahasiswa' AND OwnerId = $ownerId
+                AND SyncStatus IN ($expectedStatus);
             """;
         command.Parameters.AddWithValue("$status", status);
+        command.Parameters.AddWithValue("$expectedStatus", SyncStatusValues.Pending);
         command.Parameters.AddWithValue("$retryCount", retryCount);
         command.Parameters.AddWithValue("$lastError", (object?)lastError ?? DBNull.Value);
         command.Parameters.AddWithValue("$localId", localId);
@@ -248,6 +261,10 @@ public sealed class LocalDatabase
         if (changed)
         {
             SyncQueueChanged?.Invoke(this, EventArgs.Empty);
+        }
+        else
+        {
+            System.Diagnostics.Debug.WriteLine($"Ignored stale sync queue update for item {localId}; item is no longer Pending for mahasiswa {mahasiswaId}.");
         }
 
         return changed;
@@ -261,7 +278,8 @@ public sealed class LocalDatabase
         await using var command = connection.CreateCommand();
         command.CommandText = """
             UPDATE SyncQueueItem SET SyncStatus = 'Pending', LastError = NULL
-            WHERE LocalId = $localId AND OwnerType = 'Mahasiswa' AND OwnerId = $ownerId AND SyncStatus = 'Failed';
+            WHERE LocalId = $localId AND OwnerType = 'Mahasiswa' AND OwnerId = $ownerId
+                AND SyncStatus IN ('Failed');
             """;
         command.Parameters.AddWithValue("$localId", localId);
         command.Parameters.AddWithValue("$ownerId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -269,6 +287,10 @@ public sealed class LocalDatabase
         if (changed)
         {
             SyncQueueChanged?.Invoke(this, EventArgs.Empty);
+        }
+        else
+        {
+            System.Diagnostics.Debug.WriteLine($"Ignored stale retry request for sync queue item {localId} and mahasiswa {mahasiswaId}.");
         }
 
         return changed;
