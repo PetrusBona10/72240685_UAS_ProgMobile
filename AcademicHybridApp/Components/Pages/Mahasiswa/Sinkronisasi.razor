@@ -1,0 +1,266 @@
+@page "/mhs/sinkron"
+@using AcademicHybridApp.Services.Local
+@implements IDisposable
+@inject IUserContext UserContext
+@inject ISyncService SyncService
+@inject IOfflineDataService OfflineDataService
+@inject IConnectivityService ConnectivityService
+@inject AcademicHybridApp.Services.Local.LocalDatabase LocalDatabase
+@inject ToastService ToastService
+@inject NavigationManager Navigation
+
+<div class="page-head">
+    <p class="eyebrow">Kampus Senja · Data perangkat</p>
+    <h1 class="page-title">Sinkronisasi</h1>
+    <p class="page-subtitle">Kirim check-in tertunda ke server dan periksa status antrean perangkat.</p>
+</div>
+
+<section class="card sync-overview">
+    <div>
+        <p class="eyebrow">Status koneksi</p>
+        <strong class="sync-overview__status">@(ConnectivityService.IsOnline ? "Online" : "Offline")</strong>
+    </div>
+    <div>
+        <p class="eyebrow">Sinkronisasi terakhir</p>
+        <strong>@LastSyncLabel</strong>
+    </div>
+    <div class="sync-counts" aria-label="Jumlah item berdasarkan status">
+        <span class="sync-badge sync-badge--pending">Pending @_pendingCount</span>
+        <span class="sync-badge sync-badge--synced">Synced @_syncedCount</span>
+        <span class="sync-badge sync-badge--failed">Failed @_failedCount</span>
+    </div>
+    <button class="btn btn-primary" type="button" disabled="@(!ConnectivityService.IsOnline || _isSyncing)" @onclick="SyncAsync">
+        @if (_isSyncing) { <span class="btn__spinner" aria-hidden="true"></span><span>Menyinkronkan...</span> }
+        else { <span>Sinkronkan</span> }
+    </button>
+</section>
+
+@if (_message is not null)
+{
+    <p class="offline-action-notice" role="status">@_message</p>
+}
+
+<section class="card sync-note">
+    <p>Sinkronisasi hanya mengirim check-in tertunda. Draft konsultasi dikirim manual dari halaman Draft.</p>
+    <p>Server memvalidasi waktu check-in asli: pada hari konsultasi, mulai 30 menit sebelum hingga 60 menit sesudah jam mulai. Check-in dapat gagal jika konsultasi dibatalkan atau diselesaikan, check-in sudah tercatat, atau jam perangkat tidak akurat.</p>
+</section>
+
+<section class="preview-section">
+    <div class="section-heading">
+        <h2 class="section-title">Antrean perangkat</h2>
+        <button class="btn btn-ghost btn--sm" type="button" disabled="@_isLoading" @onclick="LoadAsync">Muat ulang</button>
+    </div>
+    @if (_isLoading)
+    {
+        <LoadingState Count="2" />
+    }
+    else if (_items.Count == 0)
+    {
+        <EmptyState Title="Antrean kosong" Message="Belum ada item sinkronisasi pada perangkat ini." />
+    }
+    else
+    {
+        <div class="sync-queue-list">
+            @foreach (var item in _items)
+            {
+                <article class="card sync-queue-item" @key="item.LocalId">
+                    <div class="sync-queue-item__heading">
+                        <div>
+                            <p class="eyebrow">@item.EntityType · @item.Operation</p>
+                            <h3>@ConsultationLabel(item)</h3>
+                        </div>
+                        <span class="sync-badge @StatusClass(item.SyncStatus)">@item.SyncStatus</span>
+                    </div>
+                    <dl class="sync-queue-item__details">
+                        <div><dt>Dibuat</dt><dd>@FormatWib(item.CreatedAt)</dd></div>
+                        <div><dt>RetryCount</dt><dd>@item.RetryCount</dd></div>
+                        <div class="sync-queue-item__error"><dt>LastError</dt><dd>@(string.IsNullOrWhiteSpace(item.LastError) ? "—" : item.LastError)</dd></div>
+                    </dl>
+                    @if (item.SyncStatus == "Failed")
+                    {
+                        <div class="detail-action-row">
+                            <button class="btn btn-primary btn--sm" type="button" disabled="@(!ConnectivityService.IsOnline || _isSyncing)" @onclick="() => RetryAsync(item)">Coba Lagi</button>
+                            <button class="btn btn-danger btn--sm" type="button" disabled="@_isSyncing" @onclick="() => OpenDeleteConfirmation(item)">Hapus</button>
+                        </div>
+                    }
+                </article>
+            }
+        </div>
+    }
+</section>
+
+<ConfirmDialog Visible="@_confirmDeleteVisible"
+               Title="Hapus item gagal?"
+               Message="Item ini akan dihapus dari antrean perangkat."
+               ConfirmText="Hapus"
+               ProcessingText="Menghapus..."
+               IsProcessing="@_isDeleting"
+               OnConfirm="DeleteFailedAsync"
+               OnCancel="CancelDelete" />
+
+@code {
+    private List<SyncQueueItemRecord> _items = [];
+    private Dictionary<int, KonsultasiModel> _consultations = new();
+    private SyncQueueItemRecord? _selectedForDelete;
+    private bool _isLoading = true;
+    private bool _isSyncing;
+    private bool _isDeleting;
+    private bool _confirmDeleteVisible;
+    private int _pendingCount;
+    private int _syncedCount;
+    private int _failedCount;
+    private string? _message;
+
+    private string LastSyncLabel => LocalDatabase.LastSyncUtc is DateTimeOffset lastSync
+        ? FormatWib(lastSync)
+        : "Belum pernah sinkron";
+
+    protected override void OnInitialized()
+    {
+        SyncService.Changed += OnSyncChanged;
+        ConnectivityService.Changed += OnConnectivityChanged;
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (UserContext.ActiveUserType != "Mahasiswa" || UserContext.ActiveMahasiswaId is null)
+        {
+            Navigation.NavigateTo("/pilih-pengguna", replace: true);
+            return Task.CompletedTask;
+        }
+
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (UserContext.ActiveMahasiswaId is not int mahasiswaId || UserContext.ActiveUserType != "Mahasiswa")
+        {
+            return;
+        }
+
+        _isLoading = true;
+        var itemsTask = SyncService.GetQueueItemsAsync(mahasiswaId);
+        var consultationsTask = OfflineDataService.GetKonsultasiMahasiswaAsync(mahasiswaId);
+        await Task.WhenAll(itemsTask, consultationsTask);
+        _items = await itemsTask;
+        var consultations = await consultationsTask;
+        _consultations = consultations.Success
+            ? (consultations.Data ?? []).ToDictionary(item => item.KonsultasiId)
+            : new Dictionary<int, KonsultasiModel>();
+        UpdateCounts();
+        _isLoading = false;
+    }
+
+    private async Task SyncAsync()
+    {
+        if (_isSyncing || !ConnectivityService.IsOnline || UserContext.ActiveMahasiswaId is not int mahasiswaId)
+        {
+            return;
+        }
+
+        _isSyncing = true;
+        _message = null;
+        var result = await SyncService.SyncPendingCheckInsAsync(mahasiswaId);
+        _isSyncing = false;
+        _message = result.Message;
+        if (result.Sent > 0 || result.Failed > 0)
+        {
+            var summary = $"{result.Sent} terkirim, {result.Failed} gagal";
+            if (result.Failed > 0)
+            {
+                ToastService.ShowWarning("Sinkronisasi selesai", summary);
+            }
+            else
+            {
+                ToastService.ShowSuccess("Sinkronisasi selesai", summary);
+            }
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task RetryAsync(SyncQueueItemRecord item)
+    {
+        if (_isSyncing || !ConnectivityService.IsOnline || UserContext.ActiveMahasiswaId is not int mahasiswaId)
+        {
+            return;
+        }
+
+        _isSyncing = true;
+        _message = null;
+        var result = await SyncService.RetryFailedCheckInAsync(mahasiswaId, item.LocalId);
+        _isSyncing = false;
+        _message = result.Message;
+        if (result.Sent > 0 || result.Failed > 0)
+        {
+            var summary = $"{result.Sent} terkirim, {result.Failed} gagal";
+            if (result.Failed > 0) ToastService.ShowWarning("Percobaan sinkronisasi selesai", summary);
+            else ToastService.ShowSuccess("Percobaan sinkronisasi selesai", summary);
+        }
+
+        await LoadAsync();
+    }
+
+    private void OpenDeleteConfirmation(SyncQueueItemRecord item)
+    {
+        if (item.SyncStatus == "Failed" && !_isSyncing)
+        {
+            _selectedForDelete = item;
+            _confirmDeleteVisible = true;
+        }
+    }
+
+    private async Task DeleteFailedAsync()
+    {
+        if (_selectedForDelete is null || UserContext.ActiveMahasiswaId is not int mahasiswaId || _isDeleting)
+        {
+            return;
+        }
+
+        _isDeleting = true;
+        var deleted = await SyncService.DeleteFailedCheckInAsync(mahasiswaId, _selectedForDelete.LocalId);
+        _isDeleting = false;
+        _confirmDeleteVisible = false;
+        _selectedForDelete = null;
+        if (deleted) ToastService.ShowSuccess("Item dihapus", "Item gagal dihapus dari antrean perangkat.");
+        await LoadAsync();
+    }
+
+    private Task CancelDelete()
+    {
+        _confirmDeleteVisible = false;
+        _selectedForDelete = null;
+        return Task.CompletedTask;
+    }
+
+    private string ConsultationLabel(SyncQueueItemRecord item)
+    {
+        if (item.EntityType != "CheckIn" || !int.TryParse(item.EntityId, out var id)) return $"Data #{item.EntityId}";
+        return _consultations.TryGetValue(id, out var consultation)
+            ? $"Konsultasi #{id} · {consultation.Topik}"
+            : $"Konsultasi #{id}";
+    }
+
+    private static string StatusClass(string status) => $"sync-badge--{status.ToLowerInvariant()}";
+
+    private static string FormatWib(DateTimeOffset timestamp) =>
+        timestamp.ToOffset(TimeSpan.FromHours(7)).ToString("dd MMM yyyy HH:mm:ss", System.Globalization.CultureInfo.GetCultureInfo("id-ID")) + " WIB";
+
+    private void UpdateCounts()
+    {
+        _pendingCount = _items.Count(item => item.SyncStatus == "Pending");
+        _syncedCount = _items.Count(item => item.SyncStatus == "Synced");
+        _failedCount = _items.Count(item => item.SyncStatus == "Failed");
+    }
+
+    private void OnSyncChanged(object? sender, EventArgs args) => _ = InvokeAsync(LoadAsync);
+
+    private void OnConnectivityChanged(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        SyncService.Changed -= OnSyncChanged;
+        ConnectivityService.Changed -= OnConnectivityChanged;
+    }
+}

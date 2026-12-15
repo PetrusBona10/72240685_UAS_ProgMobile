@@ -3,6 +3,7 @@
 @inject IUserContext UserContext
 @inject NavigationManager Navigation
 @inject IConnectivityService ConnectivityService
+@inject ISyncService SyncService
 @inject AcademicHybridApp.Services.Local.LocalDatabase LocalDatabase
 
 <div class="app-shell">
@@ -39,6 +40,10 @@
                 </div>
             }
         </div>
+        @if (UserContext.ActiveUserType == "Mahasiswa" && ConnectivityService.IsOnline && _pendingCheckInCount > 0)
+        {
+            <a class="sync-prompt sync-prompt--header" href="/mhs/sinkron">Ada @_pendingCheckInCount data menunggu. Sinkronkan sekarang</a>
+        }
     </header>
 
     <main class="app-main">
@@ -75,10 +80,14 @@
         }
     }
 
+    private int _pendingCheckInCount;
+
     protected override void OnInitialized()
     {
         UserContext.Changed += OnUserContextChanged;
         ConnectivityService.Changed += OnConnectivityChanged;
+        SyncService.Changed += OnSyncServiceChanged;
+        LocalDatabase.SyncQueueChanged += OnSyncQueueChanged;
         RedirectIfNoActiveUser();
         _ = InitializeLocalStorageAndCheckConnectivityAsync();
     }
@@ -94,7 +103,29 @@
             // Keep the app shell available if local storage cannot be initialized.
         }
 
+        await RefreshPendingCountAsync();
         await ConnectivityService.CheckAsync();
+    }
+
+    private async Task RefreshPendingCountAsync()
+    {
+        if (UserContext.ActiveUserType == "Mahasiswa" && UserContext.ActiveMahasiswaId is int mahasiswaId)
+        {
+            try
+            {
+                _pendingCheckInCount = await LocalDatabase.GetPendingSyncQueueCountAsync(mahasiswaId);
+            }
+            catch (Exception)
+            {
+                _pendingCheckInCount = 0;
+            }
+        }
+        else
+        {
+            _pendingCheckInCount = 0;
+        }
+
+        await InvokeAsync(StateHasChanged);
     }
 
     private void OnConnectivityChanged(object? sender, EventArgs eventArgs)
@@ -102,12 +133,16 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
+    private void OnSyncQueueChanged(object? sender, EventArgs eventArgs) => _ = InvokeAsync(RefreshPendingCountAsync);
+
+    private void OnSyncServiceChanged(object? sender, EventArgs eventArgs) => _ = InvokeAsync(StateHasChanged);
+
     private void OnUserContextChanged(object? sender, EventArgs eventArgs)
     {
         _ = InvokeAsync(() =>
         {
             RedirectIfNoActiveUser();
-            StateHasChanged();
+            return RefreshPendingCountAsync();
         });
     }
 
@@ -123,5 +158,7 @@
     {
         UserContext.Changed -= OnUserContextChanged;
         ConnectivityService.Changed -= OnConnectivityChanged;
+        SyncService.Changed -= OnSyncServiceChanged;
+        LocalDatabase.SyncQueueChanged -= OnSyncQueueChanged;
     }
 }

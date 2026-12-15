@@ -14,6 +14,8 @@ public sealed class LocalDatabase
     private bool _initialized;
     private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web);
 
+    public event EventHandler? SyncQueueChanged;
+
     public LocalDatabase()
     {
         SQLitePCL.Batteries_V2.Init();
@@ -160,7 +162,13 @@ public sealed class LocalDatabase
         command.Parameters.AddWithValue("$ownerId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         command.Parameters.AddWithValue("$payloadJson", JsonSerializer.Serialize(request, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
         command.Parameters.AddWithValue("$createdAt", createdAt.ToUniversalTime().ToString("O"));
-        return await command.ExecuteNonQueryAsync() == 1;
+        var inserted = await command.ExecuteNonQueryAsync() == 1;
+        if (inserted)
+        {
+            SyncQueueChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        return inserted;
     }
 
     public async Task<bool> HasQueuedCheckInAsync(int mahasiswaId, int konsultasiId)
@@ -179,6 +187,109 @@ public sealed class LocalDatabase
         command.Parameters.AddWithValue("$entityId", konsultasiId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         command.Parameters.AddWithValue("$ownerId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         return Convert.ToInt32(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) != 0;
+    }
+
+    public async Task<List<SyncQueueItemRecord>> GetSyncQueueItemsAsync(int mahasiswaId)
+    {
+        await InitializeAsync();
+        await using var connection = new SqliteConnection($"Data Source={_databasePath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT LocalId, EntityType, EntityId, Operation, PayloadJson, CreatedAt, SyncStatus, RetryCount, LastError, OwnerType, OwnerId
+            FROM SyncQueueItem
+            WHERE OwnerType = 'Mahasiswa' AND OwnerId = $ownerId
+            ORDER BY CreatedAt ASC, LocalId ASC;
+            """;
+        command.Parameters.AddWithValue("$ownerId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var items = new List<SyncQueueItemRecord>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            if (DateTimeOffset.TryParse(reader.GetString(5), out var createdAt))
+            {
+                items.Add(new SyncQueueItemRecord(
+                    reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
+                    createdAt, reader.GetString(6), reader.GetInt32(7), reader.IsDBNull(8) ? null : reader.GetString(8),
+                    reader.GetString(9), reader.GetString(10)));
+            }
+        }
+
+        return items;
+    }
+
+    public async Task<int> GetPendingSyncQueueCountAsync(int mahasiswaId)
+    {
+        await InitializeAsync();
+        await using var connection = new SqliteConnection($"Data Source={_databasePath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM SyncQueueItem WHERE OwnerType = 'Mahasiswa' AND OwnerId = $ownerId AND SyncStatus = 'Pending';";
+        command.Parameters.AddWithValue("$ownerId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return Convert.ToInt32(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    public async Task<bool> UpdateSyncQueueItemAsync(long localId, int mahasiswaId, string status, int retryCount, string? lastError)
+    {
+        await InitializeAsync();
+        await using var connection = new SqliteConnection($"Data Source={_databasePath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE SyncQueueItem SET SyncStatus = $status, RetryCount = $retryCount, LastError = $lastError
+            WHERE LocalId = $localId AND OwnerType = 'Mahasiswa' AND OwnerId = $ownerId;
+            """;
+        command.Parameters.AddWithValue("$status", status);
+        command.Parameters.AddWithValue("$retryCount", retryCount);
+        command.Parameters.AddWithValue("$lastError", (object?)lastError ?? DBNull.Value);
+        command.Parameters.AddWithValue("$localId", localId);
+        command.Parameters.AddWithValue("$ownerId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var changed = await command.ExecuteNonQueryAsync() == 1;
+        if (changed)
+        {
+            SyncQueueChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        return changed;
+    }
+
+    public async Task<bool> RetryFailedSyncQueueItemAsync(long localId, int mahasiswaId)
+    {
+        await InitializeAsync();
+        await using var connection = new SqliteConnection($"Data Source={_databasePath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE SyncQueueItem SET SyncStatus = 'Pending', LastError = NULL
+            WHERE LocalId = $localId AND OwnerType = 'Mahasiswa' AND OwnerId = $ownerId AND SyncStatus = 'Failed';
+            """;
+        command.Parameters.AddWithValue("$localId", localId);
+        command.Parameters.AddWithValue("$ownerId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var changed = await command.ExecuteNonQueryAsync() == 1;
+        if (changed)
+        {
+            SyncQueueChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        return changed;
+    }
+
+    public async Task<bool> DeleteFailedSyncQueueItemAsync(long localId, int mahasiswaId)
+    {
+        await InitializeAsync();
+        await using var connection = new SqliteConnection($"Data Source={_databasePath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM SyncQueueItem WHERE LocalId = $localId AND OwnerType = 'Mahasiswa' AND OwnerId = $ownerId AND SyncStatus = 'Failed';";
+        command.Parameters.AddWithValue("$localId", localId);
+        command.Parameters.AddWithValue("$ownerId", mahasiswaId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var changed = await command.ExecuteNonQueryAsync() == 1;
+        if (changed)
+        {
+            SyncQueueChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        return changed;
     }
 
     public Task SaveJadwalSnapshotAsync<T>(string ownerType, string ownerId, T data, DateTimeOffset cachedAtUtc) =>

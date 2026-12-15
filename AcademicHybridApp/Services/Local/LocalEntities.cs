@@ -52,3 +52,16 @@ public sealed class SyncQueueItem : OwnerScopedLocalEntity
 
     public string? LastError { get; set; }
 }
+
+public sealed record SyncQueueItemRecord(
+    long LocalId,
+    string EntityType,
+    string EntityId,
+    string Operation,
+    string PayloadJson,
+    DateTimeOffset CreatedAt,
+    string SyncStatus,
+    int RetryCount,
+    string? LastError,
+    string OwnerType,
+    string OwnerId);

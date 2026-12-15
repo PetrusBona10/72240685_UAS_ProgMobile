@@ -1,8 +1,10 @@
 @page "/mhs/konsultasi/{Id:int}"
+@implements IDisposable
 @inject IUserContext UserContext
 @inject IKonsultasiService KonsultasiService
 @inject IOfflineDataService OfflineDataService
 @inject IConnectivityService ConnectivityService
+@inject ISyncService SyncService
 @inject ToastService ToastService
 @inject NavigationManager Navigation
 
@@ -188,6 +190,8 @@ else if (_consultation is not null)
 
     protected override Task OnParametersSetAsync() => LoadAsync();
 
+    protected override void OnInitialized() => SyncService.Changed += OnSyncChanged;
+
     private async Task LoadAsync()
     {
         _isLoading = true;
@@ -313,5 +317,9 @@ else if (_consultation is not null)
             Navigation.NavigateTo($"/mhs/checkin/{Id}");
         }
     }
+
+    private void OnSyncChanged(object? sender, EventArgs args) => _ = InvokeAsync(LoadAsync);
+
+    public void Dispose() => SyncService.Changed -= OnSyncChanged;
 
 }

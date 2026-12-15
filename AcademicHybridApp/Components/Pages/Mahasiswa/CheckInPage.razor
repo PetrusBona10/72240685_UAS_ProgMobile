@@ -1,8 +1,11 @@
 @page "/mhs/checkin/{Id:int}"
+@implements IDisposable
 @inject IUserContext UserContext
 @inject IKonsultasiService KonsultasiService
 @inject IOfflineDataService OfflineDataService
 @inject IConnectivityService ConnectivityService
+@inject ISyncService SyncService
+@inject CheckInSendGuard CheckInSendGuard
 @inject ILocationService LocationService
 @inject ToastService ToastService
 @inject NavigationManager Navigation
@@ -187,6 +190,8 @@ else if (_isFromCache)
 
     protected override Task OnParametersSetAsync() => LoadAsync();
 
+    protected override void OnInitialized() => SyncService.Changed += OnSyncChanged;
+
     private async Task LoadAsync()
     {
         _isLoading = true;
@@ -290,6 +295,14 @@ else if (_isFromCache)
         _busyLabel = "Mengirim check-in...";
         await InvokeAsync(StateHasChanged);
 
+        using var sendLease = CheckInSendGuard.TryAcquire(_consultation.MahasiswaId, _consultation.KonsultasiId);
+        if (sendLease is null)
+        {
+            _isBusy = false;
+            _submitError = "Check-in konsultasi ini sedang diproses.";
+            return;
+        }
+
         var response = await KonsultasiService.CheckInAsync(_consultation.KonsultasiId, _pendingCheckInRequest);
         _isBusy = false;
 
@@ -353,5 +366,9 @@ else if (_isFromCache)
             _locationError = "Pengaturan aplikasi tidak dapat dibuka. Buka pengaturan perangkat secara manual dan izinkan akses lokasi.";
         }
     }
+
+    private void OnSyncChanged(object? sender, EventArgs args) => _ = InvokeAsync(LoadAsync);
+
+    public void Dispose() => SyncService.Changed -= OnSyncChanged;
 
 }

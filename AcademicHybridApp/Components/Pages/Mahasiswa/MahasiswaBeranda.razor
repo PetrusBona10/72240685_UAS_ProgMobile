@@ -1,9 +1,12 @@
 @page "/mhs/beranda"
+@implements IDisposable
 @inject IUserContext UserContext
 @inject IMahasiswaService MahasiswaService
 @inject IDosenService DosenService
 @inject IKonsultasiService KonsultasiService
 @inject IOfflineDataService OfflineDataService
+@inject IConnectivityService ConnectivityService
+@inject AcademicHybridApp.Services.Local.LocalDatabase LocalDatabase
 @inject NavigationManager Navigation
 
 <div class="page-head">
@@ -11,6 +14,11 @@
     <h1 class="page-title">Beranda</h1>
     <p class="page-subtitle">Ringkasan perwalian dan konsultasi akademik Anda.</p>
 </div>
+
+@if (ConnectivityService.IsOnline && _pendingCheckInCount > 0)
+{
+    <a class="sync-prompt" href="/mhs/sinkron">Ada @_pendingCheckInCount data menunggu. Sinkronkan sekarang</a>
+}
 
 @if (UserContext.ActiveUserType == "Mahasiswa")
 {
@@ -89,14 +97,6 @@ else
         </div>
     </section>
 
-    <section class="connection-placeholder" aria-label="Indikator koneksi">
-        <span class="connection-placeholder__icon" aria-hidden="true">↻</span>
-        <div>
-            <strong>Kesiapan sinkronisasi</strong>
-            <p>Indikator koneksi dan mode offline akan tersedia pada tahap berikutnya.</p>
-        </div>
-        <span class="badge badge--neutral">Segera hadir</span>
-    </section>
 }
 
 @code {
@@ -114,9 +114,15 @@ else
     private KonsultasiModel? _konsultasiBerikutnya;
     private bool _isLoading = true;
     private int _draftCount;
+    private int _pendingCheckInCount;
     private string? _errorMessage;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        LocalDatabase.SyncQueueChanged += OnQueueChanged;
+        ConnectivityService.Changed += OnConnectivityChanged;
+        await LoadAsync();
+    }
 
     private async Task LoadAsync()
     {
@@ -135,6 +141,8 @@ else
         {
             _draftCount = draftResult.Data?.Count ?? 0;
         }
+
+        _pendingCheckInCount = await LocalDatabase.GetPendingSyncQueueCountAsync(mahasiswaId.Value);
 
         var mahasiswaResult = await MahasiswaService.GetByIdAsync(mahasiswaId.Value);
         if (!mahasiswaResult.Success || mahasiswaResult.Data is null)
@@ -171,5 +179,24 @@ else
     }
 
     private int CountStatus(string status) => _konsultasi.Count(item => item.StatusKonsultasi == status);
+
+    private void OnQueueChanged(object? sender, EventArgs args) => _ = InvokeAsync(RefreshPendingCountAsync);
+
+    private async Task RefreshPendingCountAsync()
+    {
+        if (UserContext.ActiveMahasiswaId is int mahasiswaId)
+        {
+            _pendingCheckInCount = await LocalDatabase.GetPendingSyncQueueCountAsync(mahasiswaId);
+            StateHasChanged();
+        }
+    }
+
+    private void OnConnectivityChanged(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        LocalDatabase.SyncQueueChanged -= OnQueueChanged;
+        ConnectivityService.Changed -= OnConnectivityChanged;
+    }
 
 }
