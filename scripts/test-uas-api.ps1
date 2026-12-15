@@ -91,6 +91,81 @@ function Check-Scenario([string]$Name, $Response, [int[]]$Expected) {
     if (-not $passed) { throw "$Name gagal: status $actual, diharapkan $($Expected -join ' atau '). Pesan: $($Response.Raw)" }
 }
 
+function Invoke-ConcurrentApi([string]$Path, [object[]]$Bodies) {
+    $runId = [guid]::NewGuid().ToString('N')
+    $gatePath = Join-Path $env:TEMP "uas-api-gate-$runId"
+    $jobs = [System.Collections.Generic.List[System.Management.Automation.Job]]::new()
+    $readyPaths = [System.Collections.Generic.List[string]]::new()
+
+    try {
+        for ($index = 0; $index -lt $Bodies.Count; $index++) {
+            $readyPath = Join-Path $env:TEMP "uas-api-ready-$runId-$index"
+            $readyPaths.Add($readyPath)
+            $bodyJson = ConvertTo-Json -InputObject $Bodies[$index] -Depth 10 -Compress
+            $jobs.Add((Start-Job -ArgumentList $baseUrl, $Path, $bodyJson, $gatePath, $readyPath -ScriptBlock {
+                param($requestBaseUrl, $requestPath, $requestBody, $requestGatePath, $requestReadyPath)
+
+                Set-Content -LiteralPath $requestReadyPath -Value 'ready'
+                while (-not (Test-Path -LiteralPath $requestGatePath)) {
+                    Start-Sleep -Milliseconds 10
+                }
+
+                try {
+                    $response = Invoke-WebRequest -Uri "$requestBaseUrl$requestPath" -Method POST `
+                        -ContentType 'application/json' -Body $requestBody -TimeoutSec 20 -UseBasicParsing
+                    [pscustomobject]@{ Status = [int]$response.StatusCode }
+                }
+                catch {
+                    $status = 0
+                    if ($_.Exception.Response) {
+                        $status = [int]$_.Exception.Response.StatusCode
+                    }
+
+                    [pscustomobject]@{ Status = $status }
+                }
+            }))
+        }
+
+        $readyDeadline = [DateTime]::UtcNow.AddSeconds(20)
+        while ([DateTime]::UtcNow -lt $readyDeadline) {
+            $notReadyPaths = @($readyPaths | Where-Object { -not (Test-Path -LiteralPath $_) })
+            if ($notReadyPaths.Count -eq 0) {
+                break
+            }
+
+            Start-Sleep -Milliseconds 20
+        }
+
+        $notReadyPaths = @($readyPaths | Where-Object { -not (Test-Path -LiteralPath $_) })
+        if ($notReadyPaths.Count -gt 0) {
+            throw 'Worker paralel tidak mencapai barrier dalam 20 detik.'
+        }
+
+        Set-Content -LiteralPath $gatePath -Value 'start'
+        $null = Wait-Job -Job $jobs -Timeout 25
+        if (@($jobs | Where-Object State -ne 'Completed').Count -gt 0) {
+            throw 'Request paralel tidak selesai dalam 25 detik.'
+        }
+
+        return @($jobs | Receive-Job | ForEach-Object { [int]$_.Status })
+    }
+    finally {
+        foreach ($job in $jobs) {
+            if ($job.State -eq 'Running') {
+                Stop-Job -Job $job -ErrorAction SilentlyContinue
+            }
+
+            Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
+        }
+
+        foreach ($path in $readyPaths) {
+            Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+        }
+
+        Remove-Item -LiteralPath $gatePath -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function New-JadwalBody([int]$DosenId, [string]$Tanggal, [string]$Mulai = '09:00:00', [string]$Selesai = '10:00:00', [string]$Metode = 'TatapMuka') {
     return @{ dosenId = $DosenId; tanggal = $Tanggal; jamMulai = $Mulai; jamSelesai = $Selesai; metode = $Metode; lokasi = 'Ruang Uji'; keterangan = 'Skenario otomatis' }
 }
@@ -205,6 +280,67 @@ try {
     $twoStudentPassed = $bookingPertama.Status -eq 201 -and $bookingKedua.Status -eq 409
     Record-Scenario 'T14 dua mahasiswa pada jadwal sama' "$($bookingPertama.Status) lalu $($bookingKedua.Status)" $twoStudentPassed
     if (-not $twoStudentPassed) { throw 'T14 hasil booking tidak sesuai: booking pertama harus 201 dan kedua 409.' }
+
+    $parallelBookingPasses = 0
+    for ($round = 1; $round -le 10; $round++) {
+        $parallelSchedule = Invoke-Api POST '/api/jadwal-konsultasi' `
+            (New-JadwalBody $testDosen.dosenId ((Get-Date).AddDays(12 + $round).ToString('yyyy-MM-dd')) '09:00:00' '10:00:00')
+        Check-Scenario "Booking paralel putaran ${round}: jadwal" $parallelSchedule @(201)
+        $scheduleId = $parallelSchedule.Data.jadwalKonsultasiId
+        $parallelRequests = @(
+            (New-KonsultasiBody $mhs1.mahasiswaId $scheduleId),
+            (New-KonsultasiBody $mhs2.mahasiswaId $scheduleId)
+        )
+        $parallelStatuses = @(Invoke-ConcurrentApi '/api/konsultasi' $parallelRequests | Sort-Object)
+        $parallelPassed = ($parallelStatuses.Count -eq 2) -and $parallelStatuses[0] -eq 201 -and $parallelStatuses[1] -eq 409
+        if ($parallelPassed) { $parallelBookingPasses++ }
+        if (-not $parallelPassed) {
+            Record-Scenario "Booking paralel putaran $round" ($parallelStatuses -join ', ') $false
+            throw "Dua request booking bersamaan menghasilkan HTTP $($parallelStatuses -join ', '), diharapkan 201 dan 409."
+        }
+    }
+    Record-Scenario 'Dua mahasiswa mengajukan jadwal sama bersamaan (10 putaran)' `
+        "$parallelBookingPasses/10 putaran lulus" ($parallelBookingPasses -eq 10)
+
+    $checkInNowWib = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(7))
+    $checkInScheduleStart = $checkInNowWib.AddMinutes(20)
+    if ($checkInScheduleStart.Date -ne $checkInNowWib.Date) {
+        $checkInScheduleStart = $checkInNowWib.AddMinutes(8)
+    }
+    $checkInTimestamp = $checkInNowWib.ToString('o')
+    $parallelCheckInPasses = 0
+    for ($round = 1; $round -le 10; $round++) {
+        $parallelCheckInSchedule = Invoke-Api POST '/api/jadwal-konsultasi' `
+            (New-JadwalBody $testDosen.dosenId $checkInScheduleStart.ToString('yyyy-MM-dd') `
+                $checkInScheduleStart.ToString('HH:mm:ss') $checkInScheduleStart.AddMinutes(30).ToString('HH:mm:ss'))
+        Check-Scenario "Check-in paralel putaran ${round}: jadwal" $parallelCheckInSchedule @(201)
+        $parallelCheckInBooking = Invoke-Api POST '/api/konsultasi' `
+            (New-KonsultasiBody $mhs1.mahasiswaId $parallelCheckInSchedule.Data.jadwalKonsultasiId)
+        Check-Scenario "Check-in paralel putaran ${round}: pengajuan" $parallelCheckInBooking @(201)
+        $parallelCheckInApprove = Invoke-Api PUT `
+            "/api/konsultasi/$($parallelCheckInBooking.Data.konsultasiId)/setujui" `
+            @{ dosenId = $testDosen.dosenId }
+        Check-Scenario "Check-in paralel putaran ${round}: setujui" $parallelCheckInApprove @(200)
+
+        $parallelCheckInBody = @{
+            waktuCheckIn = $checkInTimestamp
+            latitude = -7.797068
+            longitude = 110.370529
+            akurasiLokasi = 15
+        }
+        $parallelCheckInStatuses = @(
+            Invoke-ConcurrentApi "/api/konsultasi/$($parallelCheckInBooking.Data.konsultasiId)/check-in" `
+                @($parallelCheckInBody, $parallelCheckInBody) | Sort-Object
+        )
+        $parallelCheckInPassed = ($parallelCheckInStatuses.Count -eq 2) -and $parallelCheckInStatuses[0] -eq 200 -and $parallelCheckInStatuses[1] -eq 409
+        if ($parallelCheckInPassed) { $parallelCheckInPasses++ }
+        if (-not $parallelCheckInPassed) {
+            Record-Scenario "Check-in paralel putaran $round" ($parallelCheckInStatuses -join ', ') $false
+            throw "Dua request check-in bersamaan menghasilkan HTTP $($parallelCheckInStatuses -join ', '), diharapkan 200 dan 409."
+        }
+    }
+    Record-Scenario 'Dua check-in konsultasi sama bersamaan (10 putaran)' `
+        "$parallelCheckInPasses/10 putaran lulus" ($parallelCheckInPasses -eq 10)
 
     $approved = Invoke-Api PUT "/api/konsultasi/$bookingId/setujui" @{ dosenId = $testDosen.dosenId }
     Check-Scenario 'T15 setujui' $approved @(200)
