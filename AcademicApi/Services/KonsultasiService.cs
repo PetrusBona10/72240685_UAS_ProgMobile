@@ -262,11 +262,18 @@ public class KonsultasiService : IKonsultasiService
                 $"Waktu check-in harus berada antara {_checkInMinutesBefore} menit sebelum dan {_checkInMinutesAfter} menit sesudah jam mulai jadwal.");
         }
 
-        konsultasi.WaktuCheckIn = dto.WaktuCheckIn.UtcDateTime;
-        konsultasi.LatitudeCheckIn = dto.Latitude;
-        konsultasi.LongitudeCheckIn = dto.Longitude;
-        konsultasi.AkurasiLokasi = dto.AkurasiLokasi;
-        await _konsultasiDal.UpdateAsync(konsultasi);
+        var affectedRows = await _konsultasiDal.RecordCheckInIfAvailableAsync(
+            id,
+            dto.WaktuCheckIn.UtcDateTime,
+            dto.Latitude,
+            dto.Longitude,
+            dto.AkurasiLokasi);
+        if (affectedRows == 0)
+        {
+            return KonsultasiServiceResult<KonsultasiDto>.Fail(
+                StatusCodes.Status409Conflict,
+                "Check-in sudah dilakukan.");
+        }
 
         var updated = await _konsultasiDal.GetByIdAsync(id);
         return updated is null

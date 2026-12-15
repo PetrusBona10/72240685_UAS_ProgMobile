@@ -16,6 +16,7 @@ public interface IKonsultasiDAL
     Task<bool> HasActiveOtherConsultationAsync(int mahasiswaId, int jadwalId);
     Task<Konsultasi> AddWithScheduleReservationAsync(Konsultasi konsultasi, JadwalKonsultasi jadwal);
     Task UpdateAsync(Konsultasi konsultasi);
+    Task<int> RecordCheckInIfAvailableAsync(int id, DateTime waktuCheckIn, double latitude, double longitude, double? akurasiLokasi);
     Task<Konsultasi?> GetEntityByIdAsync(int id);
     Task<Konsultasi?> GetEntityWithJadwalByIdAsync(int id);
     Task UpdateStatusWithJadwalAsync(Konsultasi konsultasi, JadwalKonsultasi jadwal);

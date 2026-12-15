@@ -89,6 +89,24 @@ public class KonsultasiDAL : IKonsultasiDAL
         await _context.SaveChangesAsync();
     }
 
+    public Task<int> RecordCheckInIfAvailableAsync(
+        int id,
+        DateTime waktuCheckIn,
+        double latitude,
+        double longitude,
+        double? akurasiLokasi)
+    {
+        return _context.Konsultasi
+            .Where(k => k.KonsultasiId == id
+                && k.StatusKonsultasi == StatusKonsultasi.Disetujui
+                && k.WaktuCheckIn == null)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(k => k.WaktuCheckIn, (DateTime?)waktuCheckIn)
+                .SetProperty(k => k.LatitudeCheckIn, (double?)latitude)
+                .SetProperty(k => k.LongitudeCheckIn, (double?)longitude)
+                .SetProperty(k => k.AkurasiLokasi, akurasiLokasi));
+    }
+
     public Task<Konsultasi?> GetEntityByIdAsync(int id)
     {
         return _context.Konsultasi.FirstOrDefaultAsync(k => k.KonsultasiId == id);
